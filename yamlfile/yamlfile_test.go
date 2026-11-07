@@ -1,10 +1,12 @@
 package yamlfile_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/janearc/puzzlemouth/yamlfile"
+	"gopkg.in/yaml.v3"
 )
 
 // member is one element of a list in the files these tests read.
@@ -206,5 +208,23 @@ func TestAStringFieldKeepsWhatWasWritten(t *testing.T) {
 		if err != nil || into.Title != word {
 			t.Errorf("%s was read as %q: %v", word, into.Title, err)
 		}
+	}
+}
+
+// Regression, 2026-11-07: the YAML library's refusal is kept. Read took
+// its reasons apart into text and built a new error of them, so a caller
+// could not reach the *yaml.TypeError. The text is as it was.
+func TestTheLibrarysRefusalIsKept(t *testing.T) {
+	_, err := readInto("title: x\nratio: fast\n")
+	var typed *yaml.TypeError
+	if !errors.As(err, &typed) || len(typed.Errors) != 1 {
+		t.Fatalf("not kept: %v", err)
+	}
+	if want := "bad.yaml:\n  " + typed.Errors[0]; err.Error() != want {
+		t.Errorf("said %q, want %q", err, want)
+	}
+	_, err = readInto("title: x\n---\ntitle: y\n")
+	if err == nil || errors.Unwrap(err) != nil {
+		t.Errorf("a second document is Read's own refusal: %v", err)
 	}
 }

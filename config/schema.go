@@ -216,8 +216,14 @@ type declaring struct {
 
 // refuse keeps why a field cannot be declared as it is.
 func (declared *declaring) refuse(field, why string) {
+	declared.refuseWith(field, errors.New(why))
+}
+
+// refuseWith is refuse for a field refused by an error: the error is
+// wrapped, not written out, so errors.Is and errors.As still reach it.
+func (declared *declaring) refuseWith(field string, err error) {
 	declared.refused = append(declared.refused,
-		fmt.Errorf("field %s: %s", field, why))
+		fmt.Errorf("field %s: %w", field, err))
 }
 
 // element is the keys of a struct, and the field that opens it if it is
@@ -357,7 +363,7 @@ func (declared *declaring) words(field string, each *key, parts []string) {
 	each.words = strings.TrimSpace(parts[wordsPart])
 	least, most, err := parseRange(each.words)
 	if err != nil {
-		declared.refuse(field, err.Error())
+		declared.refuseWith(field, err)
 		return
 	}
 	each.least, each.most = least, most

@@ -1,6 +1,7 @@
 package numbers_test
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -115,5 +116,32 @@ func TestAFileThatDoesNotConformIsRefusedWhole(test *testing.T) {
 		if read != nil {
 			test.Errorf("%s came back with numbers: %+v", why, read)
 		}
+	}
+}
+
+// Regression, 2026-11-07: a file's refusals are said and kept. The error
+// says the file once and each refusal indented under it, and it unwraps
+// to every one of them, so a caller can still reach each. They were
+// formatted into one string with %s, and nothing could reach them.
+func TestRefusalsAreSaidAndKept(test *testing.T) {
+	bad := strings.ReplaceAll(sound, "kind: measured", "kind: guessed")
+	bad = strings.ReplaceAll(bad, "    by: ada, 2026-10-18\n", "")
+	_, err := numbers.Read("bad.yaml", []byte(bad))
+	var joined interface{ Unwrap() []error }
+	if err == nil || !errors.As(err, &joined) {
+		test.Fatalf("not kept: %v", err)
+	}
+	each := joined.Unwrap()
+	if len(each) != 2 {
+		test.Fatalf("%d refusals kept, want 2: %v", len(each), each)
+	}
+	said := err.Error()
+	want := "bad.yaml:\n  " + each[0].Error() + "\n  " + each[1].Error()
+	if said != want {
+		test.Errorf("said %q, want %q", said, want)
+	}
+	if !strings.Contains(said, "guessed") ||
+		!strings.Contains(said, "deepest") {
+		test.Errorf("the refusals do not name what was wrong: %q", said)
 	}
 }

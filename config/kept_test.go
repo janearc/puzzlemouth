@@ -1,0 +1,72 @@
+package config_test
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/janearc/puzzlemouth/config"
+)
+
+// errNotAColour is a LineSetter's own refusal, which its caller tests
+// for by identity.
+var errNotAColour = errors.New("not a colour")
+
+// colour reads its own line and refuses any word but red, with
+// errNotAColour.
+type colour struct{ name string }
+
+func (each *colour) SetLine(line config.Line) error {
+	if line.Words[0] != "red" {
+		return errNotAColour
+	}
+	each.name = line.Words[0]
+	return nil
+}
+
+// colours is a file of one colour line and a block of them.
+type colours struct {
+	Paint  colour   `config:"paint,1" help:"the colour of the walls"`
+	Trims  []colour `config:"trim,1" help:"a colour for a trim"`
+	Number int      `config:"number,1" help:"how many coats"`
+}
+
+// Regression, 2026-11-07: a LineSetter's refusal is kept. Read named it
+// at its line and wrote out its text, so a caller could not find its own
+// error with errors.Is. The line and the key are said as before.
+func TestALineSettersRefusalIsKept(test *testing.T) {
+	schema := buildSchema[colours](test)
+	var into colours
+	err := schema.Read("walls", []byte("paint blue\ntrim green\n"),
+		&into)
+	if !errors.Is(err, errNotAColour) {
+		test.Fatalf("not kept: %v", err)
+	}
+	said := err.Error()
+	for _, want := range []string{"walls:1: paint: not a colour",
+		"walls:2: trim: not a colour"} {
+		if !strings.Contains(said, want) {
+			test.Errorf("%q does not say %q", said, want)
+		}
+	}
+}
+
+// a declaration refused by an error keeps it too: a words range that is
+// not one is said at its field, and is the error parseRange gave.
+func TestADeclarationRefusalIsKept(test *testing.T) {
+	type badRange struct {
+		Paint []string `config:"paint,two" help:"the colour of the walls"`
+	}
+	_, err := config.NewSchema[badRange]()
+	var joined interface{ Unwrap() []error }
+	if !errors.As(err, &joined) || len(joined.Unwrap()) != 1 {
+		test.Fatalf("declaration: %v", err)
+	}
+	refusal := joined.Unwrap()[0]
+	inner := errors.Unwrap(refusal)
+	want := `"two" is not a range of words: N, N-M or N+`
+	if inner == nil || inner.Error() != want ||
+		refusal.Error() != "field Paint: "+want {
+		test.Errorf("refusal %q wraps %v", refusal, inner)
+	}
+}

@@ -145,7 +145,11 @@ func terminals(in io.Reader, out io.Writer) bool {
 // terminal.
 func isTerminal(end any) bool {
 	file, isFile := end.(*os.File)
-	return isFile && term.IsTerminal(int(file.Fd()))
+	if !isFile {
+		return false
+	}
+	descriptor := int(file.Fd())
+	return term.IsTerminal(descriptor)
 }
 
 // bareHere is the verb a call with nothing after the tool runs here. At
@@ -460,6 +464,10 @@ type failed struct {
 
 // Error is why the verb failed.
 func (failing failed) Error() string { return failing.err.Error() }
+
+// Unwrap is the verb's own error, kept so errors.Is and errors.As reach
+// it.
+func (failing failed) Unwrap() error { return failing.err }
 
 // named is a verb name, to find the tool's own verb that has it.
 type named struct{ name verb.Name }

@@ -65,3 +65,4 @@ call. pzm refuses a tool declared wrong. cobra parses underneath, hidden.
     doc/flags.md    flags: the three kinds, how they mix, what is refused
     doc/bare.md     what a tool does when called with nothing after it
     doc/settings.md pzm's own file, ~/.config/pzm/config; never a tool's
+    doc/yaml.md     YAML input and bundled JSON Schema

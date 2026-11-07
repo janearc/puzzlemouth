@@ -72,13 +72,13 @@ func Read[T any](name string, raw []byte, into *T) error {
 		return nil
 	}
 	if err != nil {
-		return refusal(name, reasons(err))
+		return &refused{name: name, why: reasons(err), err: err}
 	}
 	var second yaml.Node
 	if decoder.Decode(&second) == nil {
 		why := fmt.Sprintf("line %d: a second document; a file holds "+
 			"one", second.Content[first].Line)
-		return refusal(name, []string{why})
+		return &refused{name: name, why: []string{why}}
 	}
 	*into = work
 	return nil
@@ -97,7 +97,20 @@ func reasons(err error) []string {
 	return []string{strings.TrimPrefix(err.Error(), "yaml: ")}
 }
 
-// refusal is the file's name once, then each reason on a line of its own.
-func refusal(name string, why []string) error {
-	return fmt.Errorf("%s:\n  %s", name, strings.Join(why, "\n  "))
+// refused is a file Read would not take. It says the file's name once,
+// then each reason on a line of its own. It unwraps to the YAML library's
+// error, so errors.As still reaches a *yaml.TypeError. A refusal of
+// Read's own, such as a second document, has none.
+type refused struct {
+	name string
+	why  []string
+	err  error // the library's error, or nil
 }
+
+// Error is the file's name, then each reason indented under it.
+func (file *refused) Error() string {
+	return file.name + ":\n  " + strings.Join(file.why, "\n  ")
+}
+
+// Unwrap is the YAML library's error, or nil for a refusal of Read's own.
+func (file *refused) Unwrap() error { return file.err }

@@ -104,12 +104,19 @@ func firstWord(text string) string {
 // refuse keeps why a line cannot be read, by the file's name, the line
 // and the key.
 func (file *reading) refuse(at int, name, why string) {
+	file.refuseWith(at, name, errors.New(why))
+}
+
+// refuseWith is refuse for a line refused by an error, such as a
+// LineSetter's own: the error is wrapped, not written out, so the
+// caller's errors.Is and errors.As still reach it.
+func (file *reading) refuseWith(at int, name string, err error) {
 	named := ": "
 	if name != "" {
 		named = ": " + name + ": "
 	}
 	file.refused = append(file.refused,
-		fmt.Errorf("%s:%d%s%s", file.name, at, named, why))
+		fmt.Errorf("%s:%d%s%w", file.name, at, named, err))
 }
 
 // top reads a line at the left margin: a key of the file.
@@ -140,7 +147,7 @@ const twice = "this key is on one line at most, and it is set again"
 func (file *reading) begin(at int, each key, field reflect.Value,
 	line Line) {
 	if !file.cleared[each.field] {
-		field.Set(reflect.Zero(field.Type()))
+		field.SetZero()
 		file.cleared[each.field] = true
 	}
 	fresh := reflect.New(field.Type().Elem()).Elem()
@@ -152,7 +159,7 @@ func (file *reading) begin(at int, each key, field reflect.Value,
 	opening := each.element.opening
 	words := element.Field(opening.field)
 	if err := fill(words, opening.kind, line); err != nil {
-		file.refuse(at, each.name, err.Error())
+		file.refuseWith(at, each.name, err)
 	}
 }
 
@@ -179,7 +186,7 @@ func (file *reading) set(at int, each key, field reflect.Value,
 	var err error
 	if each.shape == many {
 		if !cleared[each.field] {
-			field.Set(reflect.Zero(field.Type()))
+			field.SetZero()
 			cleared[each.field] = true
 		}
 		elem := reflect.New(field.Type().Elem()).Elem()
@@ -189,7 +196,7 @@ func (file *reading) set(at int, each key, field reflect.Value,
 		err = fill(field, each.kind, line)
 	}
 	if err != nil {
-		file.refuse(at, each.name, err.Error())
+		file.refuseWith(at, each.name, err)
 	}
 }
 
@@ -208,11 +215,22 @@ func fill(into reflect.Value, how kind, line Line) error {
 		into.SetInt(int64(got))
 	case asWords:
 		words := reflect.ValueOf(slices.Clone(line.Words))
-		into.Set(words.Convert(into.Type()))
+		typed := words.Convert(into.Type())
+		into.Set(typed)
 	default:
 		into.SetString(strings.Join(line.Words, " "))
 	}
 	return nil
+}
+
+// keyNamed is the key among may called name, and whether there is one.
+func keyNamed(may []key, name string) (key, bool) {
+	for _, each := range may {
+		if each.name == name {
+			return each, true
+		}
+	}
+	return key{}, false
 }
 
 // parse reads one line as the key among may that its first word names,
@@ -232,14 +250,11 @@ func (file *reading) parse(at int, text string, may []key,
 	if len(words) > none && words[first] == "=" {
 		words = words[one:]
 	}
-	index := slices.IndexFunc(may, func(each key) bool {
-		return each.name == name
-	})
-	if index < none {
+	each, known := keyNamed(may, name)
+	if !known {
 		file.refuse(at, name, unknown(may, inside))
 		return key{}, Line{}, false
 	}
-	each := may[index]
 	words, tailed = emptyTail(each, words, tailed)
 	if why := each.takes(len(words), tailed, tail); why != "" {
 		file.refuse(at, name, why)

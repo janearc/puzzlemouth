@@ -3,9 +3,20 @@
 # pzm is a lib included in most of my tooling
 name puzzlemouth
 
+# todo: pzm requires game v0.5.0 which is not released
+
 # no lint lines, so the rules in ~/.config/game/config apply. a lint
 # line here replaces all of them; add one only with the whole block.
+
+# i am unreasonably chatty
+lint allow README.md words paragraph rows
 
 # REMAINING.md is the working list for the road; it names the people
 # working it and is never in a release, of puzzlemouth or a stack.
 omit REMAINING.md
+
+# lint rules, everybody's favorite
+lint comments
+lint print
+lint exclaim
+lint shout

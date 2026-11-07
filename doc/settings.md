@@ -28,6 +28,12 @@ with no signer line, `--who` ends with this line, and treats any
 
     no signer is set: no key is vouched for; add a signer line to PATH
 
+with no HOME, as under cron or `env -i`, there is no config at all.
+the line says so after the semicolon, with the error that found no
+home:
+
+    ...; there is no config to add a signer line to: $HOME is not defined
+
 pzm has no built-in signer.
 
 with a signer set, a signature by a key nobody vouches for is an

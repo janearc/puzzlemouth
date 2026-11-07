@@ -47,6 +47,9 @@ type Source struct {
 	Page int `yaml:"page"`
 	// Text is what the source reads there, as a check would find it.
 	Text string `yaml:"text"`
+	// Excerpt optionally scopes numeric text to a surrounding quotation.
+	// This distinguishes a short value from unrelated page numbers.
+	Excerpt string `yaml:"excerpt,omitempty"`
 }
 
 // Number is one named number. It has a value and a unit and a line on
@@ -117,11 +120,29 @@ func Read(file string, raw []byte) (Numbers, error) {
 		refused = append(refused, each.judged(place, valued, seen))
 	}
 	if err := errors.Join(refused...); err != nil {
-		return nil, fmt.Errorf("%s:\n  %s", file, strings.ReplaceAll(
-			err.Error(), "\n", "\n  "))
+		return nil, &refusals{file: file, joined: err}
 	}
 	return written.Numbers, nil
 }
+
+// refusals is every refusal of one file's entries. It says the file once,
+// then each refusal on a line of its own, indented under it. It unwraps
+// to them, so errors.Is and errors.As reach every one: saying them is no
+// reason to lose them.
+type refusals struct {
+	file   string
+	joined error // errors.Join of each entry's refusal
+}
+
+// Error is the file, then each refusal indented under it.
+func (all *refusals) Error() string {
+	indented := strings.ReplaceAll(all.joined.Error(), "\n", "\n  ")
+	return all.file + ":\n  " + indented
+}
+
+// Unwrap is the refusals, joined; errors.Is and errors.As go on into
+// each.
+func (all *refusals) Unwrap() error { return all.joined }
 
 // judged is why the entry at place is refused, or nothing. Valued is
 // whether the file wrote a value for it. Seen holds the names already

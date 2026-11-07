@@ -1,12 +1,40 @@
 # changelog
 
-## unreleased
+## v0.1.4
+
+added:
+
+- `numbers.Source.Excerpt` records optional surrounding source text so
+  applications can locate a short numeric value within its actual context.
+
+- `yamlfile.NewSchema` compiles bundled JSON Schema for YAML input.
+  `Schema.Read` validates a single document and retains its syntax tree
+  and source locations. External references are refused without IO, by
+  jsonschema's own loader with no scheme in it.
+- a failed validation names the file, line and column of the value that
+  failed. where the YAML has no node at the whole path, it is the
+  nearest one, and the error says so.
+
+changed:
+
+- pzm needs go 1.27.3: yamlfile writes JSON with encoding/json/v2. a
+  module built on pzm says go 1.27.3 or later in its go.mod.
 
 fixed:
 
 - a block's lines may be indented with tabs, spaces or both, as game
   has always read them; v0.1.2 refused a mix. only an indented line
   under no block is refused.
+- a tool run with no HOME, as under cron or env -i, runs with pzm's
+  defaults, and --who gives the error that found no home. v0.1.2
+  refused to run at all. a config that is there and cannot be read is
+  still refused.
+- a refusal keeps the error behind it, and errors.Is and errors.As
+  reach it: a LineSetter's own, a field's declaration, the YAML
+  library's, each refused entry of a numbers file, a verb's failure.
+  each was written out as text before. what is said is unchanged.
+- some yaml functions didn't have comments so i grabbed me a mop and
+  a bucket and a sharpie and i did the deed while remaining hilarious.
 
 ## v0.1.2
 

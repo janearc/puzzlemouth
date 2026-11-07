@@ -588,14 +588,47 @@ func TestEveryRefusalInAConfigIsReportedTogether(t *testing.T) {
 	}
 }
 
-// Anti-test: a config that cannot be found or read is refused, and the
-// refusal says why. Only a file that is not there means no config.
-func TestAConfigThatCannotBeReachedIsRefused(t *testing.T) {
-	t.Setenv("HOME", "")
-	if code, _, errs := runWho(demo()); code != exitRefused ||
-		!strings.Contains(errs, "HOME") {
-		t.Errorf("code %d, errs %q", code, errs)
+// With no home there is no config, as with no file, and the error that
+// found no home is kept, not guessed at: the settings are the defaults
+// and hold it, signedBy vouches for nobody and wraps it, and --who's
+// last line says it whole. A tool run under cron or env -i still runs.
+func TestNoHomeIsNoConfig(t *testing.T) {
+	for _, unset := range []bool{false, true} {
+		t.Setenv("HOME", "")
+		if unset {
+			os.Unsetenv("HOME")
+		}
+		_, lookup := os.UserHomeDir()
+		if lookup == nil {
+			t.Fatal("a home was found with HOME empty")
+		}
+		tool := demo()
+		set, err := tool.settings()
+		if err != nil || set.homeless == nil ||
+			set.homeless.Error() != lookup.Error() ||
+			set.signers.Any() || set.width != verb.DefaultHelpWidth {
+			t.Fatalf("unset %v: settings %+v, %v", unset, set, err)
+		}
+		vouched, err := tool.signedBy()
+		if err != nil || vouched.signer != "" ||
+			!errors.Is(vouched.unvouched, set.homeless) {
+			t.Fatalf("unset %v: vouch %+v, %v", unset, vouched, err)
+		}
+		code, out, errs := runWho(tool)
+		lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+		last := "no signer is set: no key is vouched for; there is no " +
+			"config to add a signer line to: " + lookup.Error()
+		if code != exitOK || errs != "" || lines[len(lines)-1] != last {
+			t.Errorf("unset %v: code %d, out %q, errs %q", unset, code,
+				out, errs)
+		}
 	}
+}
+
+// Anti-test: a config that is there and cannot be read is refused, and
+// the refusal says why. Only a file that is not there, or no home to
+// hold one, means no config.
+func TestAConfigThatCannotBeReadIsRefused(t *testing.T) {
 	path := configIn(t)
 	if err := os.MkdirAll(path, dirPerm); err != nil {
 		t.Fatal(err)

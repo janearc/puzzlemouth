@@ -36,9 +36,10 @@ func must[File any](made *config.Schema[File],
 // the defaults: nobody is vouched for and help is held to the default
 // width.
 type settings struct {
-	path    string // where the config is, or would be
-	signers who.Signers
-	width   verb.Width
+	path     string // where the config is, or would be
+	homeless error  // why there is no home to hold one; nil with a home
+	signers  who.Signers
+	width    verb.Width
 }
 
 // settled is the result of reading the config, kept so it is read once.
@@ -58,7 +59,8 @@ func (tool *Tool) settings() (*settings, error) {
 }
 
 // configPath is ~/.config/pzm/config under the home the environment
-// gives. It is not made. No tool's config is pzm's to open.
+// gives, or why it gives none. It is not made. No tool's config is
+// pzm's to open.
 func configPath() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -68,17 +70,20 @@ func configPath() (string, error) {
 }
 
 // readSettings reads pzm's own config, never a tool's. A config that is
-// not there is the defaults. One that is there and does not conform is
-// refused whole, every wrong line named by the file and the line.
+// not there is the defaults, and one that is there and cannot be read,
+// or does not conform, is refused whole, each wrong line named.
+//
+// No home, as under cron or env -i, is the defaults too: nobody can have
+// written a config there. Why there is none is kept, for --who to say.
 func readSettings() (*settings, error) {
 	path, err := configPath()
 	if err != nil {
-		return nil, err
+		width := verb.DefaultHelpWidth
+		return &settings{homeless: err, width: width}, nil
 	}
-	set := &settings{path: path, width: verb.DefaultHelpWidth}
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return set, nil
+		return &settings{path: path, width: verb.DefaultHelpWidth}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -91,8 +96,7 @@ func readSettings() (*settings, error) {
 	if err != nil {
 		return nil, err
 	}
-	set.signers, set.width = *vouched, file.Width
-	return set, nil
+	return &settings{path: path, signers: *vouched, width: file.Width}, nil
 }
 
 // vouchFor is the signers of a config, or nil and every name that is

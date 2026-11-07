@@ -68,9 +68,9 @@ func (tool *Tool) who(call Call) error {
 	}
 	said := who.Of(string(tool.name), string(tool.stamps.who),
 		string(tool.stamps.sids), vouch.signer)
-	if vouch.unset {
-		said += "\nno signer is set: no key is vouched for; add a " +
-			"signer line to " + vouch.path
+	if vouch.unvouched != nil {
+		said += "\nno signer is set: no key is vouched for; " +
+			vouch.unvouched.Error()
 	}
 	_, err = fmt.Fprintln(call.Out(), said)
 	return err
@@ -78,27 +78,33 @@ func (tool *Tool) who(call Call) error {
 
 // vouch is who signed the running binary, as far as the config vouches.
 type vouch struct {
-	signer string // the name of the signer, or nobody
-	unset  bool   // no signer is set in the config at path
-	path   string // the config's path
+	signer    string // the name of the signer, or nobody
+	unvouched error  // why no key is vouched for; nil when one may be
 }
 
 // signedBy is who signed the running binary, by the signature beside it,
 // among the signers the config sets. It is nobody when there is no
 // signature, and an error when one does not check or is by a stranger.
 //
-// When no signer is set it is nobody and unset says why.
+// When no signer is set it is nobody, and unvouched says why: there is
+// no home to hold a config, with the error that found none, or the
+// config sets no signer, with where to add one.
 func (tool *Tool) signedBy() (*vouch, error) {
 	set, err := tool.settings()
 	if err != nil {
 		return nil, err
 	}
+	if set.homeless != nil {
+		return &vouch{unvouched: fmt.Errorf("there is no config to "+
+			"add a signer line to: %w", set.homeless)}, nil
+	}
 	if !set.signers.Any() {
-		return &vouch{unset: true, path: set.path}, nil
+		return &vouch{unvouched: fmt.Errorf("add a signer line to %s",
+			set.path)}, nil
 	}
 	signer, err := who.SignedBy(tool.executable, set.signers)
 	if err != nil {
 		return nil, err
 	}
-	return &vouch{signer: signer, path: set.path}, nil
+	return &vouch{signer: signer}, nil
 }
