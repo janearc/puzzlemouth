@@ -7,40 +7,79 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/janearc/puzzlemouth/output"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
 
-// root is the tool as cobra holds it for one run. Each verb is a command
-// with its own flags. Each verb is a flag on the tool too, long and short.
-// The tool's own flags are on every verb.
-//
-// The parser asks for help through a function that returns nothing. So
-// help that cannot be written is left in unwritten.
+// root builds the Cobra command tree for one dispatch. A known verb needs
+// only its command and the tool-wide flags. Help callbacks report write
+// failures through the dispatch result because Cobra's callbacks cannot return errors.
 func (tool *Tool) root(in io.Reader, out, errs io.Writer,
-	unwritten *error) *cobra.Command {
+	result *dispatchResult, selected string) *cobra.Command {
 	root := &cobra.Command{Use: string(tool.name), Short: string(tool.help),
 		Args: cobra.ArbitraryArgs, SilenceUsage: true,
 		SilenceErrors: true}
 	root.SetOut(out)
 	root.SetErr(errs)
 	root.CompletionOptions.DisableDefaultCmd = true
-	root.SetHelpFunc(helper{tool, nil, unwritten}.help)
-	toolValues := declare(root.PersistentFlags(), tool.flags)
+	pages := helper{tool: tool, unwritten: &result.helpErr}
+	root.SetHelpFunc(pages.help)
+	if selected == "help" {
+		topics := &cobra.Command{Use: "help [VERB]", RunE: tool.helpTopic}
+		topics.SetHelpFunc(pages.topic)
+		root.SetHelpCommand(topics)
+	}
+
+	toolValues := declare(root.PersistentFlags(), slices.Concat(tool.flags, presentationFlags))
 	asked := map[string]*bool{}
-	for _, each := range tool.allVerbs() {
-		root.AddCommand(tool.command(each, in, toolValues, unwritten))
+	var verbs []declaredVerb
+	if i, ok := tool.plan.verbs[selected]; ok {
+		if i < len(tool.verbs) {
+			verbs = tool.verbs[i : i+one]
+		} else {
+			verbs = tool.builtinVerbs()[i-len(tool.verbs) : i-len(tool.verbs)+one]
+		}
+	} else {
+		verbs = tool.allVerbs()
+		if selected != "help" && !strings.HasPrefix(selected, "-") {
+			root.SetHelpFunc(missingHelp{selected, &result.helpErr}.refuse)
+		}
+	}
+	for _, each := range verbs {
+		root.AddCommand(tool.command(each, in, toolValues, result))
 		name, help := each.verb.Name(), each.verb.Help()
 		short := strings.TrimPrefix(each.verb.Short(), "-")
 		asked[name] = root.Flags().BoolP(name, short, false, help)
 	}
+	root.Flags().SetNormalizeFunc(normalizeHelpFlag)
 	agent := root.Flags().Bool("agent-help", false, "")
 	root.RunE = rootRun{tool, asked, agent, toolValues}.run
 	return root
 }
 
-// toolFlagsAlone refuses the tool's own flags given with no verb to
-// answer to them: they are for a verb, and none ran.
+// helpTopic resolves explicit requests through the same aliases as dispatch.
+func (tool *Tool) helpTopic(command *cobra.Command, args []string) error {
+	if !some(args) {
+		return command.Root().Help()
+	}
+	page, ok := tool.topicHelp(args[first])
+	if !ok {
+		return fmt.Errorf("unknown help topic %q", args[first])
+	}
+	_, err := io.WriteString(command.OutOrStdout(), page)
+	return err
+}
+
+// normalizeHelpFlag keeps the old help spelling as a pflag alias.
+func normalizeHelpFlag(_ *pflag.FlagSet, name string) pflag.NormalizedName {
+	if name == "help-claude" {
+		name = "agent-help"
+	}
+	return pflag.NormalizedName(name)
+}
+
+// toolFlagsAlone reports the tool-wide options supplied without a verb.
 func toolFlagsAlone(toolValues map[string]*flagValue) error {
 	var named []string
 	for _, value := range toolValues {
@@ -56,8 +95,7 @@ func toolFlagsAlone(toolValues map[string]*flagValue) error {
 		"them", strings.Join(named, ", "))
 }
 
-// declare puts flags on the parser's flag set for one run. It is what
-// each flag was given, by name.
+// declare registers flags with pflag and indexes their per-run values by name.
 func declare(set *pflag.FlagSet, flags []Flag) map[string]*flagValue {
 	values := map[string]*flagValue{}
 	for _, each := range flags {
@@ -73,36 +111,55 @@ func declare(set *pflag.FlagSet, flags []Flag) map[string]*flagValue {
 	return values
 }
 
-// command is one verb as cobra holds it. It has its flags and the tool's
-// and its own help.
+// command builds a Cobra command with its argument rules, flags and handler.
 func (tool *Tool) command(each declaredVerb, in io.Reader,
-	toolValues map[string]*flagValue, unwritten *error) *cobra.Command {
+	toolValues map[string]*flagValue, result *dispatchResult) *cobra.Command {
 	command := &cobra.Command{Use: each.verb.Name(),
 		Short: each.verb.Help(), Args: cobra.ArbitraryArgs}
-	command.SetHelpFunc(helper{tool, &each, unwritten}.help)
+	if args, ok := tool.arguments[each.verb.Name()]; ok {
+		command.Args = argumentValidator(args)
+		if len(args) > none && args[len(args)-one].text {
+			command.Flags().SetInterspersed(false)
+		}
+	}
+	command.SetHelpFunc(helper{tool, &each, &result.helpErr}.help)
 	values := declare(command.Flags(), each.allFlags())
 	for name, value := range toolValues {
 		values[name] = value
 	}
-	command.RunE = verbRun{each, in, values}.run
+	command.RunE = verbRun{each, in, values, tool, result}.run
 	return command
 }
 
-// helper is the help of one command. It is one verb's when verb is set
-// and the tool's when it is not.
+// helper selects the root or verb help page and records output errors.
 type helper struct {
 	tool      *Tool
 	verb      *declaredVerb
 	unwritten *error
 }
 
-// help writes the command's help. The parser's help function returns
-// nothing, so a page that cannot be written is left in unwritten.
+// help writes the requested page and records any write error for the caller.
 func (writes helper) help(asking *cobra.Command, _ []string) {
 	out := asking.OutOrStdout()
 	if _, err := fmt.Fprint(out, writes.page()); err != nil {
 		*writes.unwritten = err
 	}
+}
+
+// topic also resolves a topic when Cobra handles a help flag on the help command itself.
+func (writes helper) topic(command *cobra.Command, _ []string) {
+	*writes.unwritten = writes.tool.helpTopic(command, command.Flags().Args())
+}
+
+// missingHelp reports the original unknown command when Cobra asks the root for help.
+type missingHelp struct {
+	name string
+	err  *error
+}
+
+// refuse records the unresolved topic without writing an unrelated help page.
+func (topic missingHelp) refuse(_ *cobra.Command, _ []string) {
+	*topic.err = fmt.Errorf("unknown help topic %q", topic.name)
 }
 
 // page is the help to write.
@@ -113,43 +170,29 @@ func (writes helper) page() string {
 	return writes.tool.verbHelp(*writes.verb)
 }
 
-// run is the verb run as called, its failure kept as a verb's.
-func (each declaredVerb) run(call Call) error {
-	if err := each.do(call); err != nil {
-		return failed{each.verb.Name(), err}
-	}
-	return nil
-}
-
-// noVerbFirst is the tool run with no verb named first. pzm read no verb
-// before the words it left to the parser. Those words are help, a lone
-// -- or a word that is no verb. Whatever follows them is left too.
-//
-// It prints the agent's help when that is asked. It prints the tool's
-// help when nothing is. Any word that is no verb is refused.
-//
-// So is a flag that asks for a verb after one of those words. pzm reads
-// such a flag as the verb only before them. The tool's own flags with
-// nothing else are refused as well.
+// noVerbFirst answers root and agent help requests when argument selection
+// found no verb. It diagnoses unknown words, misplaced selectors, and
+// tool-wide options supplied without a command.
 func (tool *Tool) noVerbFirst(asking *cobra.Command, args []string,
 	asked map[string]*bool, agent bool,
 	toolValues map[string]*flagValue) error {
-	var chosen []declaredVerb
-	for _, each := range tool.allVerbs() {
-		if *asked[each.verb.Name()] {
-			chosen = append(chosen, each)
+	var selected string
+	for name, value := range asked {
+		if *value {
+			if agent || selected != "" {
+				return errors.New("one verb at a time")
+			}
+			selected = name
 		}
 	}
 	switch {
-	case len(chosen) > one || agent && some(chosen):
-		return errors.New("one verb at a time")
+	case agent && some(args):
+		return fmt.Errorf("there is no verb %s", args[first])
 	case agent:
 		_, err := fmt.Fprint(asking.OutOrStdout(), tool.agentHelp())
 		return err
-	case len(chosen) == one:
-		return fmt.Errorf("%s comes first: %s %s [ARGS]",
-			chosen[first].verb.Long(), tool.name,
-			chosen[first].verb.Long())
+	case selected != "":
+		return fmt.Errorf("--%s comes first: %s --%s [ARGS]", selected, tool.name, selected)
 	case some(args):
 		return fmt.Errorf("there is no verb %s", args[first])
 	}
@@ -159,14 +202,12 @@ func (tool *Tool) noVerbFirst(asking *cobra.Command, args []string,
 	return asking.Help()
 }
 
-// allVerbs is the tool's verbs and pzm's own, which answer the same
-// ways.
+// allVerbs combines the tool's verbs with pzm's own.
 func (tool *Tool) allVerbs() []declaredVerb {
 	return append(slices.Clone(tool.verbs), tool.builtinVerbs()...)
 }
 
-// rootRun is what the root command does when no verb is named: it
-// reports what is wrong with the call, or shows the help.
+// rootRun retains the parsed options needed to handle a call to the root.
 type rootRun struct {
 	tool       *Tool
 	asked      map[string]*bool
@@ -185,11 +226,50 @@ type verbRun struct {
 	each   declaredVerb
 	in     io.Reader
 	values map[string]*flagValue
+	tool   *Tool
+	result *dispatchResult
 }
 
-// run is verbRun as the command runs it.
+// run resolves the CPU grant and configuration before invoking the handler.
 func (named verbRun) run(asking *cobra.Command, args []string) error {
-	return named.each.run(Call{args: args, in: named.in,
+	runsAt, err := named.share()
+	if err != nil {
+		return err
+	}
+	var settings any
+	if named.tool.configuration != nil {
+		settings, err = named.tool.configuration.load(named.tool.files)
+		if err != nil {
+			return err
+		}
+	}
+	force := named.values["output-mode"]
+	var mode output.Mode
+	if force != nil && force.given {
+		mode = output.Mode(force.text)
+		if mode == "" {
+			return errors.New("--output-mode needs human, agent or assistive")
+		}
+	}
+	if assistive := named.values["assistive-output"]; assistive != nil && assistive.given {
+		if mode != "" && mode != output.Assistive {
+			return errors.New("--assistive-output conflicts with --output-mode")
+		}
+		mode = output.Assistive
+	}
+	presentation, err := output.New(asking.OutOrStdout(), mode)
+	if err != nil {
+		return err
+	}
+	call := Call{output: presentation, args: args, in: named.in, config: settings, toolName: string(named.tool.name), positions: named.tool.arguments[named.each.verb.Name()],
 		out: asking.OutOrStdout(), verb: named.each.verb.Name(),
-		flags: named.values})
+		flags: named.values}
+	if runsAt != nil {
+		call.share = *runsAt
+	}
+	named.result.handler = call.verb
+	if err := named.each.do(call); err != nil {
+		return err
+	}
+	return presentation.Finish()
 }

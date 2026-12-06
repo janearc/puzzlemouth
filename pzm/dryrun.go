@@ -6,21 +6,23 @@ import (
 	"github.com/janearc/puzzlemouth/verb"
 )
 
-// dryRun is the --dry-run pzm gives every verb whose facts say it writes.
-// No verb declares its own. pzm hands the verb the switch and cannot see
-// what it writes. So the line asks the verb and promises nothing for it.
-// Keeping to it is the verb's; its example running dry is the one check.
+// dryRun is the switch added to commands that declare writes. The handler must
+// honor Call.DryRun and demonstrate its behavior in an executable example.
 var dryRun = newFlag("dry-run", verb.NoShort,
 	"asks the verb to say what it would do, and do none of it",
 	switchKind)
 
 // allFlags are the verb's own flags and those pzm gives it: --dry-run,
-// when its facts say it writes.
+// when its facts say it writes, and --share, when they say it is heavy.
 func (each declaredVerb) allFlags() []Flag {
-	if !each.verb.Facts().WritesAnything() {
-		return each.flags
+	flags := slices.Clone(each.flags)
+	if each.verb.Facts().WritesAnything() {
+		flags = append(flags, dryRun)
 	}
-	return append(slices.Clone(each.flags), dryRun)
+	if each.verb.Facts().Heavy() {
+		flags = append(flags, shareFlag)
+	}
+	return flags
 }
 
 // DryRun is whether the verb was asked to say what it would do and do

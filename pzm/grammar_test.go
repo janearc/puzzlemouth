@@ -144,7 +144,7 @@ func checkFlagRunsAsName(t *rapid.T) {
 	byFlag := append(slices.Clone(lead.words), asked, "word")
 	nameCode, nameOut, nameErrs := outcome(byName)
 	flagCode, flagOut, flagErrs := outcome(byFlag)
-	if nameCode != flagCode || nameOut != flagOut || nameErrs != flagErrs {
+	if nameCode != exitOK || !strings.HasPrefix(nameOut, "ran "+name+" ") || nameCode != flagCode || nameOut != flagOut || nameErrs != flagErrs {
 		t.Fatalf("%q gave %d %q %q; %q gave %d %q %q", byName, nameCode,
 			nameOut, nameErrs, byFlag, flagCode, flagOut, flagErrs)
 	}

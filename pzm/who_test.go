@@ -1,42 +1,25 @@
-package pzm
+package pzm_test
 
 import (
 	"bytes"
 	"errors"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/janearc/puzzlemouth/pzm"
 	"github.com/janearc/puzzlemouth/verb"
-	"pgregory.net/rapid"
 )
 
 // perm is the mode the test files are made with. It's defined: the
 // owner reads and writes, no one else does.
 const perm = 0o600
 
-// dirPerm is the mode the test directories are made with. It's defined:
-// the owner alone enters them.
-const dirPerm = 0o700
-
-const (
-	// exitOK is the code of a call that did what it was asked. It's
-	// defined by Tool.RunWith.
-	exitOK = 0
-	// exitFailed is the code of a verb that ran and failed. It's defined
-	// by Tool.RunWith.
-	exitFailed = 1
-	// exitRefused is the code of a tool that could not run. It's defined
-	// by Tool.RunWith.
-	exitRefused = 2
-)
-
 // demo is a tool for the tests to run.
-func demo() *Tool {
-	return New("demo", "a tool for testing pzm", "", "", "", "")
+func demo() *pzm.Tool {
+	return pzm.New("demo", "a tool for testing pzm", "", "", "", "")
 }
 
 // configIn makes a temporary home and gives the path pzm's config would
@@ -45,11 +28,12 @@ func configIn(t *testing.T) string {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	return filepath.Join(home, ".config", "pzm", "config")
 }
 
 // on is a tool whose home is a temporary directory with no config in it.
-func on(t *testing.T) *Tool {
+func on(t *testing.T) *pzm.Tool {
 	t.Helper()
 	configIn(t)
 	return demo()
@@ -57,10 +41,10 @@ func on(t *testing.T) *Tool {
 
 // withConfig is a tool whose home holds a pzm config with body in it, and
 // the path of that config.
-func withConfig(t *testing.T, body string) (*Tool, string) {
+func withConfig(t *testing.T, body string) (*pzm.Tool, string) {
 	t.Helper()
 	path := configIn(t)
-	if err := os.MkdirAll(filepath.Dir(path), dirPerm); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), ownerDirectory); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte(body), perm); err != nil {
@@ -71,7 +55,7 @@ func withConfig(t *testing.T, body string) (*Tool, string) {
 
 // onSigner is a tool whose config has a signer that no signature here
 // was made by.
-func onSigner(t *testing.T) *Tool {
+func onSigner(t *testing.T) *pzm.Tool {
 	t.Helper()
 	_, public := newKey(t)
 	tool, _ := withConfig(t, "signer ada :: "+public+"\n")
@@ -87,7 +71,8 @@ func running(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { takeAway(t, path+".sig") })
+	sidecar := testSidecar{t, path + ".sig"}
+	t.Cleanup(sidecar.remove)
 	return path
 }
 
@@ -110,7 +95,7 @@ func signatureBeside(t *testing.T, text string) {
 }
 
 // runWho runs --who on the tool and gives the exit code and the streams.
-func runWho(tool *Tool) (int, string, string) {
+func runWho(tool *pzm.Tool) (int, string, string) {
 	var out, errs bytes.Buffer
 	code := tool.Run([]string{"--who"}, &out, &errs)
 	return code, out.String(), errs.String()
@@ -144,50 +129,31 @@ func TestABinaryWithNoSignatureIsSaidUnsigned(t *testing.T) {
 // beside any other.
 func TestTheSignatureReadIsBesideTheRunningBinary(t *testing.T) {
 	tool := onSigner(t)
-	signatureBeside(t, "still not one")
-	tool.executable = running(t)
-	if got, err := tool.signedBy(); err == nil || got != nil {
-		t.Errorf("a signature that is not one gave %+v and %v", got, err)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "signed")
+	if err := os.WriteFile(path, []byte("program"), perm); err != nil {
+		t.Fatal(err)
 	}
-}
-
-// Anti-test: a tool that cannot tell where it is running is refused at
-// the edge with exit 2, and runs nothing.
-func TestAToolThatCannotTellWhereItIsRunningIsRefusedAtTheEdge(t *testing.T) {
-	tool, ran := barish(t)
+	if err := os.WriteFile(path+".sig", []byte("invalid signature"), perm); err != nil {
+		t.Fatal(err)
+	}
 	var out, errs bytes.Buffer
-	code := tool.start([]string{"look"}, &bytes.Buffer{}, &out, &errs, "",
-		errors.New("no path to demo"))
-	if code != exitRefused || *ran || out.Len() != none ||
-		!strings.Contains(errs.String(), "demo: cannot tell where it is "+
-			"running: no path to demo") {
-		t.Errorf("code %d, ran %v, errs %q", code, *ran, errs.String())
+	in := pzm.NewInvocation(nil, &out, &errs).WithExecutable(path)
+	if code := tool.Invoke([]string{"--who"}, in); code != exitFailed || out.Len() != none || !strings.Contains(errs.String(), "not an ssh signature") {
+		t.Fatal(code, out.String(), errs.String())
+	}
+	errs.Reset()
+	unsigned := filepath.Join(dir, "unsigned")
+	if code := tool.Invoke([]string{"--who"}, in.WithExecutable(unsigned)); code != exitOK || errs.Len() != none || !strings.Contains(out.String(), "demo is not signed") {
+		t.Fatal(code, out.String(), errs.String())
 	}
 }
-
-// What the edge found is handed to the tool as plain values: the path it
-// was given is the one --who looks beside.
-func TestTheEdgeHandsTheToolThePathItFound(t *testing.T) {
-	tool := on(t)
-	path := running(t)
-	var out, errs bytes.Buffer
-	code := tool.start([]string{"--age"}, &bytes.Buffer{}, &out, &errs,
-		path, nil)
-	if code != exitOK || tool.executable != path || tool.terminal {
-		t.Errorf("code %d, path %q, terminal %v", code, tool.executable,
-			tool.terminal)
-	}
-}
-
-// reads are the facts of a verb that only reads.
-var reads = verb.NewFacts(verb.WritesNothing, verb.LeavesAlone,
-	verb.ThisMachine, verb.NoOne, verb.Light)
 
 // saysRan is a verb that writes down that it ran.
 type saysRan struct{ ran *bool }
 
 // do is the verb. It says it ran.
-func (says saysRan) do(Call) error {
+func (says saysRan) do(pzm.Call) error {
 	*says.ran = true
 	return nil
 }
@@ -195,11 +161,11 @@ func (says saysRan) do(Call) error {
 // barish is a tool whose bare call runs look. It also gives a flag that
 // is set once look has run. No test here has a terminal, so it asks the
 // open files and finds none.
-func barish(t *testing.T) (*Tool, *bool) {
+func barish(t *testing.T) (*pzm.Tool, *bool) {
 	t.Helper()
 	tool := on(t)
 	ran := new(bool)
-	tool.Verb("look", 'l', "looks", "# look", "ExampleLook", reads,
+	tool.Verb("look", 'l', "looks", "# look", "ExampleLook", readsOnly,
 		saysRan{ran}.do)
 	tool.Bare("look")
 	return tool, ran
@@ -235,11 +201,11 @@ func written(t *testing.T, out *os.File) string {
 // At two terminals, a bare call runs the verb Bare named.
 func TestABareCallAtTwoTerminalsRunsTheVerb(t *testing.T) {
 	tool, ran := barish(t)
-	tool.AtTerminal(atATerminal)
 	in, out := null(t)
 	defer in.Close()
 	defer out.Close()
-	if code := tool.RunWith(nil, in, out, &bytes.Buffer{}); code != exitOK ||
+	invocation := pzm.NewInvocation(in, out, &bytes.Buffer{}).WithTerminal(true)
+	if code := tool.Invoke(nil, invocation); code != exitOK ||
 		!*ran {
 		t.Errorf("code %d, ran %v", code, *ran)
 	}
@@ -259,83 +225,6 @@ func TestABareCallWhereThereIsNoTerminalRunsNothing(t *testing.T) {
 	}
 }
 
-// atATerminal says every call is at a terminal. The tests need it, since
-// their input and output never are one.
-func atATerminal(io.Reader, io.Writer) bool { return true }
-
-// ends is one end of a call: an open file, or something that is no file.
-type ends struct{ file bool }
-
-// Anti-test: no test here has a terminal, so no end of a call is one,
-// whether it is an open file such as /dev/null or no file at all.
-func TestNoEndOfATestsCallIsATerminal(t *testing.T) {
-	rapid.Check(t, checkEnds)
-}
-
-// checkEnds is one draw of that property.
-func checkEnds(t *rapid.T) {
-	first := ends{rapid.Bool().Draw(t, "in is a file")}
-	second := ends{rapid.Bool().Draw(t, "out is a file")}
-	in, out := open(t, first), open(t, second)
-	defer closeEnd(in)
-	defer closeEnd(out)
-	if terminals(in, out) {
-		t.Fatalf("%+v %+v: taken for terminals", first, second)
-	}
-}
-
-// open is an end of a call: a file, or a buffer.
-func open(t *rapid.T, end ends) io.ReadWriter {
-	if !end.file {
-		return &bytes.Buffer{}
-	}
-	file, err := os.Open(os.DevNull)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return file
-}
-
-// closeEnd closes an end that is a file.
-func closeEnd(end io.ReadWriter) {
-	if file, isFile := end.(*os.File); isFile {
-		file.Close()
-	}
-}
-
-// kinds is every kind a flag has.
-var kinds = []kind{switchKind, valueKind, listKind}
-
-// The parser underneath asks a flag's value its type, and the type it
-// gets is the kind's name.
-func TestAFlagValuesTypeIsItsKindsName(t *testing.T) {
-	rapid.Check(t, checkType)
-}
-
-// checkType is one draw of that property.
-func checkType(t *rapid.T) {
-	each := rapid.SampledFrom(kinds).Draw(t, "kind")
-	value := &flagValue{flag: Flag{kind: each}}
-	if value.Type() != each.String() {
-		t.Fatalf("kind %v: type %q, name %q", each, value.Type(),
-			each.String())
-	}
-}
-
-// Anti-test: no two kinds of flag give the same type, so the parser can
-// tell a switch from a value from a list.
-func TestNoTwoKindsOfFlagShareAType(t *testing.T) {
-	seen := map[string]kind{}
-	for _, each := range kinds {
-		value := &flagValue{flag: Flag{kind: each}}
-		if other, twice := seen[value.Type()]; twice {
-			t.Errorf("kinds %v and %v are both %q", other, each,
-				value.Type())
-		}
-		seen[value.Type()] = each
-	}
-}
-
 // With words after the tool, the verb they name runs, bare or not.
 func TestWordsAfterTheToolRunTheVerbTheyName(t *testing.T) {
 	tool, ran := barish(t)
@@ -352,7 +241,7 @@ func TestWordsAfterTheToolRunTheVerbTheyName(t *testing.T) {
 func TestAToolWithNoBareVerbRunsNothingBare(t *testing.T) {
 	tool := on(t)
 	ran := new(bool)
-	tool.Verb("look", 'l', "looks", "# look", "ExampleLook", reads,
+	tool.Verb("look", 'l', "looks", "# look", "ExampleLook", readsOnly,
 		saysRan{ran}.do)
 	in, out := null(t)
 	defer in.Close()
@@ -378,13 +267,14 @@ func TestAToolThatRefusesItselfRunsNothing(t *testing.T) {
 	}
 }
 
-// Anti-test: --age is answered with no binary and no terminal in it.
+// Run writes the declared build stamp even when the build supplies no commit time.
 func TestAgeIsAnswered(t *testing.T) {
-	tool := on(t)
+	configIn(t)
+	tool := pzm.NewTool("demo", "demo", pzm.NewBuildInfo("abc1234", "", "", ""))
 	var out, errs bytes.Buffer
 	code := tool.Run([]string{"--age"}, &out, &errs)
-	if code != exitOK || errs.Len() != none {
-		t.Errorf("code %d, errs %q", code, errs.String())
+	if code != exitOK || errs.Len() != none || out.String() != "demo abc1234, with no commit time in it\n" {
+		t.Errorf("code %d, stdout %q, errs %q", code, out.String(), errs.String())
 	}
 }
 
@@ -420,6 +310,7 @@ const noHome = "/pzm-tests-have-no-home"
 // TestMain gives the tests that home.
 func TestMain(suite *testing.M) {
 	os.Setenv("HOME", noHome)
+	os.Setenv("USERPROFILE", noHome)
 	os.Exit(suite.Run())
 }
 
@@ -477,14 +368,14 @@ func TestAConfiguredSignerIsVouchedFor(t *testing.T) {
 }
 
 // Anti-test: with no config at all, no signer is set. --who says so
-// plainly, says the binary is not signed even with a good signature
+// plainly, reports the signature unchecked even with a good signature
 // beside it.
 func TestWithNoConfigNoSignerIsSetAndNothingIsClaimed(t *testing.T) {
 	path := configIn(t)
 	signedBy(t)
 	code, out, errs := runWho(demo())
 	if code != exitOK || errs != "" ||
-		!strings.Contains(out, "demo is not signed") ||
+		!strings.Contains(out, "demo signature was not checked") ||
 		!strings.Contains(out, "no signer is set: no key is vouched "+
 			"for; add a signer line to "+path) ||
 		strings.Contains(out, "signed by") {
@@ -588,13 +479,11 @@ func TestEveryRefusalInAConfigIsReportedTogether(t *testing.T) {
 	}
 }
 
-// With no home there is no config, as with no file, and the error that
-// found no home is kept, not guessed at: the settings are the defaults
-// and hold it, signedBy vouches for nobody and wraps it, and --who's
-// last line says it whole. A tool run under cron or env -i still runs.
+// With no home, --who reports the missing configuration and the precise system error.
 func TestNoHomeIsNoConfig(t *testing.T) {
 	for _, unset := range []bool{false, true} {
 		t.Setenv("HOME", "")
+		t.Setenv("USERPROFILE", "")
 		if unset {
 			os.Unsetenv("HOME")
 		}
@@ -603,22 +492,11 @@ func TestNoHomeIsNoConfig(t *testing.T) {
 			t.Fatal("a home was found with HOME empty")
 		}
 		tool := demo()
-		set, err := tool.settings()
-		if err != nil || set.homeless == nil ||
-			set.homeless.Error() != lookup.Error() ||
-			set.signers.Any() || set.width != verb.DefaultHelpWidth {
-			t.Fatalf("unset %v: settings %+v, %v", unset, set, err)
-		}
-		vouched, err := tool.signedBy()
-		if err != nil || vouched.signer != "" ||
-			!errors.Is(vouched.unvouched, set.homeless) {
-			t.Fatalf("unset %v: vouch %+v, %v", unset, vouched, err)
-		}
 		code, out, errs := runWho(tool)
 		lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
 		last := "no signer is set: no key is vouched for; there is no " +
 			"config to add a signer line to: " + lookup.Error()
-		if code != exitOK || errs != "" || lines[len(lines)-1] != last {
+		if code != exitOK || errs != "" || lines[len(lines)-one] != last {
 			t.Errorf("unset %v: code %d, out %q, errs %q", unset, code,
 				out, errs)
 		}
@@ -630,7 +508,7 @@ func TestNoHomeIsNoConfig(t *testing.T) {
 // hold one, means no config.
 func TestAConfigThatCannotBeReadIsRefused(t *testing.T) {
 	path := configIn(t)
-	if err := os.MkdirAll(path, dirPerm); err != nil {
+	if err := os.MkdirAll(path, ownerDirectory); err != nil {
 		t.Fatal(err)
 	}
 	if code, _, errs := runWho(demo()); code != exitRefused ||
@@ -643,34 +521,21 @@ func TestAConfigThatCannotBeReadIsRefused(t *testing.T) {
 // changed between the two is not read.
 func TestTheConfigIsReadOnce(t *testing.T) {
 	tool, path := withConfig(t, "")
-	for range twice {
-		if _, err := tool.signedBy(); err != nil {
-			t.Fatal(err)
+	for range bothReads {
+		if code, out, errs := runWho(tool); code != exitOK || !strings.Contains(out, "no signer is set") || errs != "" {
+			t.Fatalf("second invocation lost the cached settings: %d %q %q", code, out, errs)
 		}
 		if err := os.WriteFile(path, []byte("bogus\n"), perm); err != nil {
 			t.Fatal(err)
 		}
 	}
-}
 
-// The declaration of pzm's own file is sound, and a refusal of one
-// would stop the program.
-func TestMustStopsOnARefusedDeclaration(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Error("a refused declaration did not stop the program")
-		}
-	}()
-	must[pzmFile](nil, errors.New("refused"))
 }
 
 // helpOf is a line of help that long.
 func helpOf(length int) verb.Help {
 	return verb.Help(strings.Repeat("x", length))
 }
-
-// ranNothing is a verb that does nothing.
-func ranNothing(Call) error { return nil }
 
 const (
 	// widest is the most characters help may have by default. It's
@@ -685,21 +550,21 @@ const (
 	// small is the length of help far inside any width. It's defined
 	// here.
 	small = 5
-	// twice is how many times a test asks for the same thing. It's
+	// bothReads is how many times a test asks for the same thing. It's
 	// defined here.
-	twice = 2
+	bothReads = 2
 )
 
 // declaredWith is a tool with config body that declares a verb with n
 // characters of help and a flag with m.
 func declaredWith(t *testing.T, body string, verbHelp,
-	flagHelp int) *Tool {
+	flagHelp int) *pzm.Tool {
 	t.Helper()
 	tool, _ := withConfig(t, body)
 	flagText, verbText := helpOf(flagHelp), helpOf(verbHelp)
-	tool.Flags(Switch("everywhere", 'e', flagText))
-	tool.Verb("look", 'l', verbText, "# look", "ExampleLook", reads,
-		ranNothing, Switch("loud", 'o', flagText))
+	tool.Flags(pzm.Switch("everywhere", 'e', flagText))
+	tool.Verb("look", 'l', verbText, "# look", "ExampleLook", readsOnly,
+		doNothing, pzm.Switch("loud", 'o', flagText))
 	return tool
 }
 
@@ -773,17 +638,6 @@ func TestARefusedWidthStopsTheTool(t *testing.T) {
 	}
 }
 
-// Anti-test: asked directly, with no Check before it, signedBy says a
-// config that is refused and claims no signer.
-func TestSignedByWithARefusedConfigClaimsNoSigner(t *testing.T) {
-	tool, path := withConfig(t, "signer ada")
-	got, err := tool.signedBy()
-	if err == nil || got != nil ||
-		!strings.Contains(err.Error(), path+":1:") {
-		t.Errorf("got %+v, %v", got, err)
-	}
-}
-
 // foreign is a tool's own config as game keeps one: lines pzm does not
 // know, and a help-width that would be refused if pzm read it.
 const foreign = "author ada\nlint on\nproject x {\n}\nhelp-width 0\n"
@@ -794,8 +648,9 @@ const foreign = "author ada\nlint on\nproject x {\n}\nhelp-width 0\n"
 func TestAForeignConfigOnDiskChangesNothing(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	dir := filepath.Join(home, ".config", "demo")
-	if err := os.MkdirAll(dir, dirPerm); err != nil {
+	if err := os.MkdirAll(dir, ownerDirectory); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "config")
@@ -826,5 +681,37 @@ func TestPzmsOwnFileOnDisk(t *testing.T) {
 func TestWithNoPzmFileThereAreDefaults(t *testing.T) {
 	if err := on(t).Check(); err != nil {
 		t.Errorf("check: %v", err)
+	}
+}
+
+func TestConfiguredSignerNeedsAnExecutableToCheck(t *testing.T) {
+	_, key := newKey(t)
+	tool, _ := withConfig(t, "signer ada :: "+key+"\n")
+	var out, errs bytes.Buffer
+	if rc := tool.Invoke([]string{"--who"}, pzm.NewInvocation(nil, &out, &errs)); rc != exitOK || !strings.HasPrefix(out.String(), "demo signature was not checked\n") || strings.Contains(out.String(), "no signer is set") {
+		t.Fatal(rc, out.String(), errs.String())
+	}
+}
+
+type testSidecar struct {
+	t    *testing.T
+	path string
+}
+
+func (file testSidecar) remove() { takeAway(file.t, file.path) }
+
+// A Run resolves the executable only for that invocation. A subsequent
+// RunWith without a path must report that the signature was unchecked.
+func TestTheEdgeHandsTheToolThePathItFound(t *testing.T) {
+	tool := onSigner(t)
+	running(t)
+	code, out, errs := runWho(tool)
+	if code != exitOK || !strings.Contains(out, "demo is not signed") || errs != "" {
+		t.Fatal(code, out, errs)
+	}
+	var output, diagnostics bytes.Buffer
+	code = tool.RunWith([]string{"--who"}, nil, &output, &diagnostics)
+	if code != exitOK || !strings.Contains(output.String(), "demo signature was not checked") || diagnostics.Len() != none {
+		t.Fatal(code, output.String(), diagnostics.String())
 	}
 }

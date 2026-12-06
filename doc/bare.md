@@ -7,7 +7,8 @@ of its verbs to run then instead. it does so at a terminal with Bare:
 tool.Verb("look", verb.NoShort, "says what is there", page, "Example_look", facts,
 	look)
 tool.Bare("look")
-tool.Run(nil, os.Stdout, os.Stderr)
+in := pzm.NewInvocation(nil, os.Stdout, os.Stderr).WithTerminal(true)
+tool.Invoke(nil, in)
 ```
 
 so `peek` typed at a terminal is `peek look`. its help says so:
@@ -29,10 +30,9 @@ people type the name at a terminal and get the verb. agents run a
 tool bare to learn what it is. they get the usage. they do not get a
 screen that waits for keys it will never send.
 
-the output of a test is never a terminal. any test of a bare call says what to
-take it for:
-
-    tool.AtTerminal(func(io.Reader, io.Writer) bool { return true })
+In a program, `tool.Run(args, os.Stdout, os.Stderr)` detects whether both
+streams are terminals. The executable example supplies the terminal state
+for one invocation so it also runs in a test.
 
 ## which verb
 

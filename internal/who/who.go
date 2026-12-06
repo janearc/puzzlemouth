@@ -24,12 +24,20 @@ package who
 
 import "strings"
 
-// Of is what a command prints for --who. name is the command, who and
-// sids are the two stamped variables, and signer is the name SignedBy
-// returned, or "" for nobody.
+// Of formats --who from the tool name, builder, contributing sessions and verified signer.
 func Of(name, who, sids, signer string) string {
+	return describe(name, who, sids, signer, true)
+}
+
+// Unchecked reports build stamps when no signer was available for verification.
+func Unchecked(name, who, sids string) string { return describe(name, who, sids, "", false) }
+
+// describe formats the signature result, builder and contributing sessions for the who verb.
+func describe(name, who, sids, signer string, checked bool) string {
 	var lines []string
-	if signer == "" {
+	if !checked {
+		lines = append(lines, name+" signature was not checked")
+	} else if signer == "" {
 		lines = append(lines, name+" is not signed")
 	} else {
 		checked := name + " was signed by " + signer +

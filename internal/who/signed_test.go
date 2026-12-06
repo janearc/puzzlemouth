@@ -1,4 +1,4 @@
-package who
+package who_test
 
 import (
 	"bytes"
@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/janearc/puzzlemouth/config"
+	"github.com/janearc/puzzlemouth/internal/who"
 	"pgregory.net/rapid"
 )
 
@@ -66,8 +67,8 @@ func rewritten(t *testing.T, file string, change func([]byte) []byte) {
 	body := strings.TrimSpace(string(armour))
 	body = strings.TrimSuffix(strings.TrimPrefix(body, armourTop),
 		armourBottom)
-	raw, err := base64.StdEncoding.DecodeString(
-		strings.Join(strings.Fields(body), ""))
+	encoded := strings.Join(strings.Fields(body), "")
+	raw, err := base64.StdEncoding.DecodeString(encoded)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +112,7 @@ func TestSignerRefuses(t *testing.T) {
 		{"changed after signing", other, stranger, "does not match"},
 		{"a key it does not know", file, stranger, "does not know"},
 		{"made for git", gitFile, gitPublic, "not for a build"},
-		{"not our key at all", file, "ssh-ed25519 AAAA", "does not know"},
+		{"malformed configured key", file, "ssh-ed25519 AAAA", "not an ed25519 public key"},
 	}
 	for _, example := range cases {
 		got, err := signerAmong(example.file,
@@ -123,25 +124,28 @@ func TestSignerRefuses(t *testing.T) {
 	}
 }
 
+func unsupportedVersion(raw []byte) []byte {
+	const nextVersion = 2 // Defined as the next unsupported SSHSIG version.
+	binary.BigEndian.PutUint32(raw[len(magic):], nextVersion)
+	return raw
+}
+
+func extraField(raw []byte) []byte { return append(raw, 'x') }
+
+func truncateSignature(raw []byte) []byte { return raw[:len(raw)-lengthBytes] }
+
+func plainGreeting([]byte) []byte { return []byte("hello") }
+
 func TestSignerRefusesDamage(t *testing.T) {
 	cases := []struct {
 		name   string
 		change func([]byte) []byte
 		want   string
 	}{
-		{"version 2", func(raw []byte) []byte {
-			binary.BigEndian.PutUint32(raw[len(magic):], 2)
-			return raw
-		}, "unknown version"},
-		{"bytes left over", func(raw []byte) []byte {
-			return append(raw, 0)
-		}, "left over"},
-		{"cut short", func(raw []byte) []byte {
-			return raw[:len(raw)-10]
-		}, "cut short"},
-		{"not ssh at all", func([]byte) []byte {
-			return []byte("hello")
-		}, "not an ssh signature"},
+		{"version 2", unsupportedVersion, "unknown version"},
+		{"bytes left over", extraField, "left over"},
+		{"cut short", truncateSignature, "cut short"},
+		{"not ssh at all", plainGreeting, "not an ssh signature"},
 	}
 	for _, example := range cases {
 		file, public := signed(t, "build")
@@ -216,18 +220,20 @@ type signing struct {
 // good is a signing for a build, hashed with sha512.
 var good = signing{"build", "sha512", "ssh-ed25519"}
 
-// raw is a signature of body in the layout ssh-keygen -Y sign writes,
-// before it is armoured. The bytes it signs come from the code's own
-// signedData. So the tests that use it check parsing and refusal, and
-// not those bytes. TestSignerVerifies runs the real ssh-keygen and is the
-// one test that does.
+// raw constructs SSH signature bytes independently of the verifier.
+// TestSignerVerifies also checks interoperability with ssh-keygen.
 func (key maker) raw(how signing, body []byte) []byte {
-	probe := signature{namespace: []byte(how.space), hash: []byte(how.hash)}
+	return key.withReserved(how, body, nil)
+}
+
+func (key maker) withReserved(how signing, body, reserved []byte) []byte {
 	hashed := digest(body, how.hash)
-	signed := ed25519.Sign(key.private, probe.signedData(hashed))
+	payload := joined([]byte(how.space), reserved, []byte(how.hash), hashed)
+	message := append([]byte("SSHSIG"), payload...)
+	signed := ed25519.Sign(key.private, message)
 	blob := joined([]byte(how.kind), signed)
 	out := binary.BigEndian.AppendUint32([]byte(magic), version)
-	fields := joined(key.wire(), []byte(how.space), nil,
+	fields := joined(key.wire(), []byte(how.space), reserved,
 		[]byte(how.hash), blob)
 	return append(out, fields...)
 }
@@ -235,6 +241,14 @@ func (key maker) raw(how signing, body []byte) []byte {
 // version is the version of the ssh signature format. It's defined by
 // ssh's PROTOCOL.sshsig: 1.
 const version = 1
+
+// The SSH signature header, footer, magic number and field width come from PROTOCOL.sshsig.
+const (
+	armourTop    = "-----BEGIN SSH SIGNATURE-----"
+	armourBottom = "-----END SSH SIGNATURE-----"
+	magic        = "SSHSIG"
+	lengthBytes  = 4 // Defined SSH string length field width in bytes.
+)
 
 // armoured is raw as the text ssh-keygen writes.
 func armoured(raw []byte) []byte {
@@ -271,25 +285,25 @@ func TestMain(suite *testing.M) {
 }
 
 // room is a directory of its own in scratch.
-func room(t failer) string {
-	t.Helper()
+func room(test failer) string {
+	test.Helper()
 	dir, err := os.MkdirTemp(scratch, "room-")
 	if err != nil {
-		t.Fatal(err)
+		test.Fatal(err)
 	}
 	return dir
 }
 
 // placed is a file holding body, with the signature raw beside it. It is
 // the file's path.
-func placed(t failer, body, raw []byte) string {
-	t.Helper()
-	file := filepath.Join(room(t), "gort")
+func placed(test failer, body, raw []byte) string {
+	test.Helper()
+	file := filepath.Join(room(test), "gort")
 	if err := os.WriteFile(file, body, perm); err != nil {
-		t.Fatal(err)
+		test.Fatal(err)
 	}
 	if err := os.WriteFile(file+".sig", armoured(raw), perm); err != nil {
-		t.Fatal(err)
+		test.Fatal(err)
 	}
 	return file
 }
@@ -318,7 +332,8 @@ func checkVerifies(t *rapid.T) {
 	hash := rapid.SampledFrom(hashes).Draw(t, "hash")
 	key := makerFrom("a")
 	how := signing{"build", hash, "ssh-ed25519"}
-	file := placed(t, body, key.raw(how, body))
+	reserved := rapid.SliceOf(rapid.Byte()).Draw(t, "reserved")
+	file := placed(t, body, key.withReserved(how, body, reserved))
 	if got, err := signerAmong(file, knownTo(key)); got != "tester" ||
 		err != nil {
 		t.Fatalf("%s: got %q, %v", hash, got, err)
@@ -458,10 +473,8 @@ func TestAKeyNotKnownIsRefused(t *testing.T) {
 	stranger := makerFrom("a")
 	file := placed(t, body, stranger.raw(good, body))
 	for why, known := range map[string]map[string]string{
-		"another key":               knownTo(makerFrom("b")),
-		"no keys":                   {},
-		"a line with no key":        {"tester": "ssh-ed25519"},
-		"a line that is not base64": {"tester": "ssh-ed25519 !!!"},
+		"another key": knownTo(makerFrom("b")),
+		"no keys":     {},
 	} {
 		got, err := signerAmong(file, known)
 		if got != "" || err == nil ||
@@ -561,17 +574,17 @@ func TestOfNamesTheCommandAndWhoSignedIt(t *testing.T) {
 func checkOf(t *rapid.T) {
 	word := rapid.StringMatching(`[a-z0-9-]{1,8}`)
 	name := word.Draw(t, "name")
-	who := rapid.OneOf(rapid.Just(""), word).Draw(t, "who")
+	builder := rapid.OneOf(rapid.Just(""), word).Draw(t, "who")
 	sids := rapid.OneOf(rapid.Just(""), word).Draw(t, "sids")
 	signer := rapid.OneOf(rapid.Just(""), word).Draw(t, "signer")
-	got := Of(name, who, sids, signer)
+	got := who.Of(name, builder, sids, signer)
 	unsigned := strings.Contains(got, name+" is not signed")
 	signed := strings.Contains(got, name+" was signed by "+signer)
 	if unsigned == (signer != "") || signed != (signer != "") {
 		t.Fatalf("%q: %q", signer, got)
 	}
-	if who != "" && !strings.Contains(got, "was built by "+who) {
-		t.Fatalf("who %q not in %q", who, got)
+	if builder != "" && !strings.Contains(got, "was built by "+builder) {
+		t.Fatalf("who %q not in %q", builder, got)
 	}
 }
 
@@ -584,7 +597,7 @@ func TestOfWithNoBuilderSaysNoSessions(t *testing.T) {
 // checkNoBuilder is one draw of that property.
 func checkNoBuilder(t *rapid.T) {
 	sids := rapid.StringMatching(`[a-z0-9,]{0,12}`).Draw(t, "sids")
-	got := Of("gort", "", sids, "")
+	got := who.Of("gort", "", sids, "")
 	if !strings.Contains(got, "built by go rather than by game") ||
 		strings.Contains(got, "last sessions") {
 		t.Fatalf("%q: %q", sids, got)
@@ -629,6 +642,17 @@ func TestAReadableFileIsNotAReadError(t *testing.T) {
 	}
 }
 
+func checkArmour(t *testing.T, armour []byte) (string, error) {
+	t.Helper()
+	body := []byte("a binary")
+	path := placed(t, body, nil)
+	if err := os.WriteFile(path+".sig", armour, perm); err != nil {
+		t.Fatal(err)
+	}
+	key := makerFrom("a")
+	return signerAmong(path, knownTo(key))
+}
+
 // Armour with the top line missing is refused. So is armour with the
 // bottom line missing.
 func TestHalfAnArmourIsRefused(t *testing.T) {
@@ -641,7 +665,7 @@ func TestHalfAnArmourIsRefused(t *testing.T) {
 	neither := strings.TrimPrefix(noBottom, armourTop)
 	for why, half := range map[string]string{"no top": noTop,
 		"no bottom": noBottom, "neither": neither} {
-		_, err := parseSignature([]byte(half))
+		_, err := checkArmour(t, []byte(half))
 		if err == nil || !strings.Contains(err.Error(), "not an ssh signature") {
 			t.Errorf("%s: got %v", why, err)
 		}
@@ -652,12 +676,12 @@ func TestHalfAnArmourIsRefused(t *testing.T) {
 func TestWholeArmourIsRead(t *testing.T) {
 	key := makerFrom("a")
 	raw := key.raw(good, []byte("a binary"))
-	sig, err := parseSignature(armoured(raw))
+	name, err := checkArmour(t, armoured(raw))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(sig.namespace) != namespace {
-		t.Errorf("got %q", sig.namespace)
+	if name != "tester" {
+		t.Errorf("got %q", name)
 	}
 }
 
@@ -665,7 +689,7 @@ func TestWholeArmourIsRead(t *testing.T) {
 // known.
 func TestASignatureEndingAtItsVersionIsCutShort(t *testing.T) {
 	atVersion := binary.BigEndian.AppendUint32([]byte(magic), version)
-	_, err := parseSignature(armoured(atVersion))
+	_, err := checkArmour(t, armoured(atVersion))
 	if err == nil || !strings.Contains(err.Error(), "cut short") {
 		t.Errorf("ends at its version: got %v", err)
 	}
@@ -681,7 +705,7 @@ func TestASignatureWithNoUsableVersionIsRefused(t *testing.T) {
 		"inside the version": short,
 		"another version":    other,
 	} {
-		_, err := parseSignature(armoured(raw))
+		_, err := checkArmour(t, armoured(raw))
 		if err == nil || !strings.Contains(err.Error(), "unknown version") {
 			t.Errorf("%s: got %v", why, err)
 		}
@@ -691,64 +715,6 @@ func TestASignatureWithNoUsableVersionIsRefused(t *testing.T) {
 // versionBytes is how long the version is in a signature. It's defined by
 // ssh's PROTOCOL.sshsig: a four-byte number.
 const versionBytes = 4
-
-// Joined ssh strings read back as they were written. That holds for empty
-// ones, which are only a four-byte length.
-func TestFieldsOfReadsBackWhatWasJoined(t *testing.T) {
-	rapid.Check(t, checkFieldsRoundTrip)
-}
-
-const (
-	// maxPart is the longest string drawn. It's defined: short enough to
-	// run fast, long enough to be more than a byte.
-	maxPart = 6
-	// maxParts is the most strings drawn. It's defined.
-	maxParts = 4
-	// extra is a byte left over after the strings. It's defined: zero.
-	extra = 0
-)
-
-// stringsDrawn draws the parts a test joins, at least one and empty ones
-// among them.
-func stringsDrawn(t *rapid.T) [][]byte {
-	part := rapid.SliceOfN(rapid.Byte(), first, maxPart)
-	return rapid.SliceOfN(part, one, maxParts).Draw(t, "parts")
-}
-
-// checkFieldsRoundTrip is one draw of that property.
-func checkFieldsRoundTrip(t *rapid.T) {
-	parts := stringsDrawn(t)
-	got, err := fieldsOf(joined(parts...), len(parts))
-	if err != nil || len(got) != len(parts) {
-		t.Fatalf("%q: got %q, %v", parts, got, err)
-	}
-	for at := range parts {
-		if !bytes.Equal(got[at], parts[at]) {
-			t.Fatalf("part %d: got %q, want %q", at, got[at], parts[at])
-		}
-	}
-}
-
-// Anti-test: asking for one string too many is refused. So is a byte left
-// over, and so is a cut string.
-func TestFieldsOfRefusesTooManyAndTooFew(t *testing.T) {
-	rapid.Check(t, checkFieldsRefused)
-}
-
-// checkFieldsRefused is one draw of that property.
-func checkFieldsRefused(t *rapid.T) {
-	parts := stringsDrawn(t)
-	whole := joined(parts...)
-	if _, err := fieldsOf(whole, len(parts)+one); err == nil {
-		t.Fatalf("%q: one more string than there is was read", parts)
-	}
-	if _, err := fieldsOf(append(whole, extra), len(parts)); err == nil {
-		t.Fatalf("%q: a byte left over was read", parts)
-	}
-	if _, err := fieldsOf(whole[:len(whole)-one], len(parts)); err == nil {
-		t.Fatalf("%q: a string cut short was read", parts)
-	}
-}
 
 // Signer refuses a known key of another kind as not ed25519. That holds
 // when the key has the right length and is the key that signed.
@@ -763,7 +729,7 @@ func TestAKnownKeyOfAnotherKindIsRefusedAsNotEd25519(t *testing.T) {
 	known := map[string]string{"tester": "ssh-ed25519 " +
 		base64.StdEncoding.EncodeToString(wire)}
 	got, err := signerAmong(file, known)
-	if got != "" || err == nil || !strings.Contains(err.Error(), "not ed25519") {
+	if got != "" || err == nil || !strings.Contains(err.Error(), "not an ed25519") {
 		t.Errorf("got %q, %v", got, err)
 	}
 }
@@ -786,10 +752,10 @@ func (maker) shortLine() string {
 }
 
 // vouching is the signers a test vouches for: the test key "a" as ada.
-func vouching(t *testing.T) Signers {
+func vouching(t *testing.T) who.Signers {
 	t.Helper()
-	var vouched Signers
-	if err := vouched.Add("ada", makerFrom("a").line()); err != nil {
+	var vouched who.Signers
+	if err := addConfigured(&vouched, "ada", makerFrom("a").line()); err != nil {
 		t.Fatal(err)
 	}
 	return vouched
@@ -800,7 +766,7 @@ func vouching(t *testing.T) Signers {
 func TestAConfiguredSignerIsNamedBySignedBy(t *testing.T) {
 	body := []byte("a binary")
 	file := placed(t, body, makerFrom("a").raw(good, body))
-	got, err := SignedBy(file, vouching(t))
+	got, err := who.SignedBy(file, vouching(t))
 	if got != "ada" || err != nil {
 		t.Errorf("got %q, %v; want ada", got, err)
 	}
@@ -811,8 +777,8 @@ func TestAConfiguredSignerIsNamedBySignedBy(t *testing.T) {
 func TestWithNoSignerNothingIsVouchedFor(t *testing.T) {
 	body := []byte("a binary")
 	file := placed(t, body, makerFrom("a").raw(good, body))
-	var nobody Signers
-	got, err := SignedBy(file, nobody)
+	var nobody who.Signers
+	got, err := who.SignedBy(file, nobody)
 	if got != "" || err == nil ||
 		!strings.Contains(err.Error(), "does not know") {
 		t.Errorf("got %q, %v", got, err)
@@ -825,8 +791,8 @@ func TestWithNoSignerNothingIsVouchedFor(t *testing.T) {
 // Anti-test: no signature is nobody and no error, whoever is vouched for.
 func TestNoSignatureIsNobodyWhoIsVouchedFor(t *testing.T) {
 	bare := room(t) + "/gort"
-	for _, vouched := range []Signers{{}, vouching(t)} {
-		if got, err := SignedBy(bare, vouched); got != "" || err != nil {
+	for _, vouched := range []who.Signers{{}, vouching(t)} {
+		if got, err := who.SignedBy(bare, vouched); got != "" || err != nil {
 			t.Errorf("got %q, %v", got, err)
 		}
 	}
@@ -835,21 +801,20 @@ func TestNoSignatureIsNobodyWhoIsVouchedFor(t *testing.T) {
 // Anti-test: a path that is empty names no file, so no signature is read
 // from the working directory and no one signed it.
 func TestAnEmptyPathHasNoSignature(t *testing.T) {
-	if got, err := SignedBy("", vouching(t)); got != "" || err != nil {
+	if got, err := who.SignedBy("", vouching(t)); got != "" || err != nil {
 		t.Errorf("got %q, %v", got, err)
 	}
 }
 
-// Signers say they have one once Add has taken one.
+// A successfully configured key makes Any report true.
 func TestSignersWithOneSayAny(t *testing.T) {
 	if !vouching(t).Any() {
 		t.Error("a signer was added and Any is false")
 	}
 }
 
-// Anti-test: Add refuses a line that is not an ed25519 key, and the
-// refusal names the signer.
-func TestAddRefusesALineThatIsNotAKey(t *testing.T) {
+// An invalid signer line produces a config diagnostic and leaves the trust set empty.
+func TestConfigRefusesInvalidSignerKeys(t *testing.T) {
 	for why, line := range map[string]string{
 		"empty":        "",
 		"no key":       "ssh-ed25519",
@@ -858,9 +823,9 @@ func TestAddRefusesALineThatIsNotAKey(t *testing.T) {
 		"not a key":    "ssh-ed25519 AAAA",
 		"a short key":  "ssh-ed25519 " + shortKey(),
 	} {
-		var vouched Signers
-		err := vouched.Add("ada", line)
-		if err == nil || !strings.Contains(err.Error(), "signer ada") {
+		var vouched who.Signers
+		err := addConfigured(&vouched, "ada", line)
+		if err == nil || !strings.Contains(err.Error(), "config:1: signer:") {
 			t.Errorf("%s: %v", why, err)
 		}
 		if vouched.Any() {
@@ -883,9 +848,21 @@ func TestASignerIsReadFromItsLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Signer{Name: "ada", Key: key, At: signerAt}
-	if len(got.Signers) != 1 || got.Signers[0] != want {
-		t.Errorf("read %+v, wanted %+v", got.Signers, want)
+	const configuredSigners = 1 // Defined by the single signer line above.
+	if len(got.Signers) != configuredSigners {
+		t.Fatalf("read %d signers", len(got.Signers))
+	}
+	const adaLine = 0 // Defined by the order of declarations in this file.
+	signer := got.Signers[adaLine]
+	var vouched who.Signers
+	if err := signer.Vouch(&vouched); err != nil || !vouched.Any() || signer.LineNumber() != signerAt {
+		t.Errorf("signer on line %d, vouch error %v", signer.LineNumber(), err)
+	}
+	body := []byte("configured key")
+	file := placed(t, body, makerFrom("a").raw(good, body))
+	name, err := who.SignedBy(file, vouched)
+	if name != "ada" || err != nil {
+		t.Fatal(name, err)
 	}
 }
 
@@ -894,7 +871,7 @@ const signerAt = 3
 
 // signerFile is a config of signers, as pzm's own has them.
 type signerFile struct {
-	Signers []Signer `config:"signer,1,tail" help:"a person whose signature vouches"`
+	Signers []who.Signer `config:"signer,1,tail" help:"a person whose signature vouches"`
 }
 
 // readSigners is the text read as a config of signers.
@@ -929,11 +906,102 @@ func TestASignerWithABadKeyIsRefusedAndKeepsNothing(t *testing.T) {
 }
 
 // Anti-test: a name can be vouched for once.
-func TestAddRefusesANameTwice(t *testing.T) {
+func TestVouchRefusesANameTwice(t *testing.T) {
 	vouched := vouching(t)
-	err := vouched.Add("ada", makerFrom("b").line())
+	err := addConfigured(&vouched, "ada", makerFrom("b").line())
 	if err == nil || !strings.Contains(err.Error(), "signer ada") ||
 		!strings.Contains(err.Error(), "twice") {
 		t.Errorf("got %v", err)
+	}
+}
+
+var signerSchema, signerSchemaErr = config.NewSchema[signerFile]()
+
+func addConfigured(trusted *who.Signers, name, key string) error {
+	if signerSchemaErr != nil {
+		return signerSchemaErr
+	}
+	var settings signerFile
+	text := "signer " + name + " :: " + key + "\n"
+	if err := signerSchema.Read("config", []byte(text), &settings); err != nil {
+		return err
+	}
+	const firstSigner = 0 // Defined by the single configured line.
+	return settings.Signers[firstSigner].Vouch(trusted)
+}
+func TestUnconfiguredSignerCannotGrantTrust(t *testing.T) {
+	var signer who.Signer
+	var trusted who.Signers
+	if err := signer.Vouch(&trusted); err == nil || trusted.Any() {
+		t.Fatal(err, trusted.Any())
+	}
+}
+
+// Exercise the same signer index constructed from a tool config.
+func signerAmong(path string, known map[string]string) (string, error) {
+	var signers who.Signers
+	for name, line := range known {
+		if err := addConfigured(&signers, name, line); err != nil {
+			return "", err
+		}
+	}
+	return who.SignedBy(path, signers)
+}
+
+func TestEmptyBinaryPathCannotVerifyWorkingDirectorySignature(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	if err := os.WriteFile(".sig", []byte("irrelevant"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if name, err := who.SignedBy("", who.Signers{}); err != nil || name != "" {
+		t.Fatal(name, err)
+	}
+	var signers who.Signers
+	if err := addConfigured(&signers, "test", "ssh-ed25519 !!!"); err == nil || !strings.Contains(err.Error(), "not base64") {
+		t.Fatal(err)
+	}
+	body := []byte("binary")
+	key := makerFrom("c")
+	path := placed(t, body, key.raw(good, body))
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := signerAmong(path, knownTo(key)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+}
+
+func TestSignerKeyCannotIdentifyTwoNames(t *testing.T) {
+	_, key := signed(t, "test")
+	var signers who.Signers
+	if err := addConfigured(&signers, "first", key); err != nil {
+		t.Fatal(err)
+	}
+	if err := addConfigured(&signers, "second", key); err == nil || !strings.Contains(err.Error(), "same key as first") {
+		t.Fatal(err)
+	}
+}
+
+func TestSignatureRejectsExtraOrMissingWireFields(t *testing.T) {
+	rapid.Check(t, checkWireArity)
+}
+
+func checkWireArity(t *rapid.T) {
+	key := makerFrom("a")
+	contents := rapid.SliceOf(rapid.Byte()).Draw(t, "binary")
+	reserved := rapid.SliceOf(rapid.Byte()).Draw(t, "reserved")
+	raw := key.withReserved(good, contents, reserved)
+	extra := rapid.SliceOf(rapid.Byte()).Draw(t, "extra field")
+	surplus := append(bytes.Clone(raw), sshString(extra)...)
+	missing := binary.BigEndian.AppendUint32([]byte(magic), version)
+	fields := joined(key.wire(), []byte(good.space), reserved, []byte(good.hash))
+	missing = append(missing, fields...)
+	for diagnostic, data := range map[string][]byte{"left over": surplus, "cut short": missing} {
+		path := placed(t, contents, data)
+		signer, err := signerAmong(path, knownTo(key))
+		if signer != "" || err == nil || !strings.Contains(err.Error(), diagnostic) {
+			t.Fatalf("wanted %q, got %q and %v", diagnostic, signer, err)
+		}
 	}
 }

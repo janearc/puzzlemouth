@@ -27,9 +27,9 @@ func TestSettingsAreInFieldOrderWithTheirWordsAndHelp(t *testing.T) {
 	words := map[string]string{}
 	help := map[string]string{}
 	for _, each := range settings {
-		keys = append(keys, each.Key)
-		words[each.Key] = each.Words
-		help[each.Key] = each.Help
+		keys = append(keys, each.Key())
+		words[each.Key()] = each.Words()
+		help[each.Key()] = each.Help()
 	}
 	wantKeys := []string{"name", "stack", "run", "lint", "project"}
 	if !slices.Equal(keys, wantKeys) {
@@ -52,8 +52,8 @@ func TestSettingsSayWhichKeysTakeATailAndWhichOpenABlock(t *testing.T) {
 	tails := map[string]bool{}
 	blocks := map[string]bool{}
 	for _, each := range schema.Settings() {
-		tails[each.Key] = each.Tail
-		blocks[each.Key] = each.Block
+		tails[each.Key()] = each.Tail()
+		blocks[each.Key()] = each.Block()
 	}
 	if !tails["run"] || tails["name"] || tails["project"] {
 		t.Errorf("tails were %v", tails)
@@ -66,17 +66,17 @@ func TestSettingsSayWhichKeysTakeATailAndWhichOpenABlock(t *testing.T) {
 func TestABlocksSettingsHoldItsInnerSettingsInFieldOrder(t *testing.T) {
 	schema := buildSchema[documented](t)
 	for _, each := range schema.Settings() {
-		if each.Key != "project" {
-			if each.In != nil {
-				t.Errorf("%s holds %v and is no block", each.Key, each.In)
+		if each.Key() != "project" {
+			if each.In() != nil {
+				t.Errorf("%s holds %v and is no block", each.Key(), each.In())
 			}
 			continue
 		}
 		var inner []string
 		help := map[string]string{}
-		for _, in := range each.In {
-			inner = append(inner, in.Key)
-			help[in.Key] = in.Help
+		for _, in := range each.In() {
+			inner = append(inner, in.Key())
+			help[in.Key()] = in.Help()
 		}
 		if !slices.Equal(inner, []string{"road", "set"}) {
 			t.Errorf("project holds %v", inner)
@@ -90,7 +90,7 @@ func TestABlocksSettingsHoldItsInnerSettingsInFieldOrder(t *testing.T) {
 func TestAnUntaggedFieldIsNotASetting(t *testing.T) {
 	schema := buildSchema[documented](t)
 	for _, each := range schema.Settings() {
-		if each.Key == "Hidden" || each.Key == "hidden" || each.Key == "" {
+		if each.Key() == "Hidden" || each.Key() == "hidden" || each.Key() == "" {
 			t.Errorf("the untagged field appeared as %+v", each)
 		}
 	}

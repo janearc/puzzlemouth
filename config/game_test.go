@@ -1,7 +1,7 @@
 package config_test
 
 import (
-	"slices"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -17,9 +17,6 @@ const (
 	// They are defined.
 	gameFile    = "game.game"
 	builderFile = "builder-config"
-	// otherKeys is how many lines of game's other keys the test below
-	// reads. It's defined.
-	otherStack = 1
 )
 
 // The keys of game that the two files do not use are read as they are
@@ -41,12 +38,29 @@ func TestGamesOtherKeysAreRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Cover) != 2 || len(got.Stack) != otherStack ||
-		!got.Stack[0].Theirs || len(got.Run) != 1 {
-		t.Errorf("read %+v", got)
+	want := gameDeclared{
+		Cover:   [][]string{{"80"}, {"allow", "FILE", "a", "reason", "in", "several", "words"}},
+		Sweep:   [][]string{{"allow", "FILE", "KIND", "OTHER"}},
+		Needs:   [][]string{{"CONTACT", "a", "name", "and", "email"}},
+		Stack:   []stackMember{{Name: "NAME", Ref: "REF", Theirs: true}},
+		Words:   [][]string{{"PATH", "with", "spaces"}},
+		Omit:    [][]string{{"PATH"}},
+		Run:     []commandLine{{Name: "mocks", Dir: ".", Command: "go generate ./..."}},
+		Project: []projectBlock{{Name: "p", Set: [][]string{{"NAME", "a", "value", "with", "spaces"}}}},
 	}
-	wantSet := []string{"NAME", "a", "value", "with", "spaces"}
-	if len(got.Project) != 1 || !slices.Equal(got.Project[0].Set[0], wantSet) {
-		t.Errorf("the project was read as %+v", got.Project)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("read %+v, want %+v", got, want)
+	}
+}
+
+func TestRefusedGameKeysLeaveUnrelatedDefaultsAlone(t *testing.T) {
+	schema := buildSchema[gameDeclared](t)
+	for _, line := range []string{"covers 80", "sweep allow FILE", "needs CONTACT", "stack NAME REF other", "omit", "words", "run mocks .", "project p\n set ONLY"} {
+		original := gameDeclared{Name: "old", Omit: [][]string{{"keep"}}}
+		got := gameDeclared{Name: "old", Omit: [][]string{{"keep"}}}
+		err := schema.Read("game.config", []byte("name changed\n"+line+"\n"), &got)
+		if err == nil || !strings.Contains(err.Error(), "game.config:") || !reflect.DeepEqual(got, original) {
+			t.Errorf("%q produced %+v and %v", line, got, err)
+		}
 	}
 }

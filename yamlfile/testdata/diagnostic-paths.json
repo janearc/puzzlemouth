@@ -1,0 +1,11 @@
+[
+ {"path":[],"line":1,"value":"","whole":true},
+ {"path":["scene","count"],"line":2,"value":"1","whole":true},
+ {"path":["scene","stars","0"],"line":4,"value":"a","whole":true},
+ {"path":["scene","stars","1"],"line":5,"value":"b","whole":true},
+ {"path":["scene","missing"],"line":2,"value":"","whole":false},
+ {"path":["scene","stars","2"],"line":4,"value":"","whole":false},
+ {"path":["scene","stars","-1"],"line":4,"value":"","whole":false},
+ {"path":["scene","stars","x"],"line":4,"value":"","whole":false},
+ {"path":["scene","count","deeper"],"line":2,"value":"1","whole":false}
+]

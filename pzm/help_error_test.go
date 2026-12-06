@@ -33,7 +33,7 @@ func runBroken(t *testing.T, args []string) (int, string) {
 // helpAsks are the ways to ask for help from the test tool.
 var helpAsks = [][]string{{}, {"--help"}, {"-h"}, {"help"},
 	{"foo-bar", "--help"}, {"foo-bar", "-h"}, {"help", "foo-bar"},
-	{"age", "--help"}, {"help", "who"}, {"--agent-help"}}
+	{"help", "--"}, {"age", "--help=true"}, {"age", "--help"}, {"help", "who"}, {"--agent-help"}}
 
 // Help that cannot be written is not a success. Nothing was said, so
 // the exit is 2 and the write's error is on the error stream. That holds

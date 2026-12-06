@@ -17,26 +17,15 @@ import (
 func peek(failing bool) *pzm.Tool {
 	tool := pzm.New("peek", "looks without touching", "", "", "", "")
 	tool.Flags(pzm.Value("in", verb.NoShort, "where to look"))
+	action := look
+	if failing {
+		action = cannotSee
+	}
 	tool.Verb("look", 'l', "says what is there", "# look", "Example_look",
-		readsOnly, func(call pzm.Call) error {
-			if failing {
-				return errors.New("could not see")
-			}
-			return look(call)
-		})
-	tool.Verb("tidy", verb.NoShort, "puts things away", "# tidy", "Example_tidy",
-		verb.NewFacts(verb.WritesTo("the room"), verb.Changes,
-			verb.ThisMachine, verb.NoOne, verb.Light),
-		func(call pzm.Call) error {
-			said := "tidied"
-			if call.DryRun() {
-				said = "would tidy"
-			}
-			_, err := fmt.Fprintln(call.Out(), said)
-			return err
-		})
+		readsOnly, action)
+	facts := verb.NewFacts(verb.WritesTo("the room"), verb.Changes, verb.ThisMachine, verb.NoOne, verb.Light)
+	tool.Verb("tidy", verb.NoShort, "puts things away", "# tidy", "Example_tidy", facts, tidyRoom)
 	tool.Bare("look")
-	tool.AtTerminal(atATerminal)
 	return tool
 }
 
@@ -50,17 +39,18 @@ func TestABareCallRunsTheVerbNamed(t *testing.T) {
 		out     string
 		errs    string
 	}{
-		{nil, false, 0, "nothing out of place\n", ""},
-		{[]string{}, false, 0, "nothing out of place\n", ""},
-		{nil, true, 1, "", "peek look: could not see\n"},
-		{[]string{"look"}, false, 0, "nothing out of place\n", ""},
-		{[]string{"tidy"}, false, 0, "tidied\n", ""},
-		{[]string{"tidy", "--dry-run"}, false, 0, "would tidy\n", ""},
-		{[]string{"stray"}, false, 2, "", "peek: there is no verb stray\n"},
-		{[]string{"--in", "attic"}, false, 2, "", ""},
+		{nil, false, exitOK, "nothing out of place\n", ""},
+		{[]string{}, false, exitOK, "nothing out of place\n", ""},
+		{nil, true, exitFailed, "", "peek look: could not see\n"},
+		{[]string{"look"}, false, exitOK, "nothing out of place\n", ""},
+		{[]string{"tidy"}, false, exitOK, "tidied\n", ""},
+		{[]string{"tidy", "--dry-run"}, false, exitOK, "would tidy\n", ""},
+		{[]string{"stray"}, false, exitRefused, "", "peek: there is no verb stray\n"},
+		{[]string{"--in", "attic"}, false, exitRefused, "", ""},
 	} {
 		var out, errs strings.Builder
-		code := peek(each.failing).Run(each.args, &out, &errs)
+		in := pzm.NewInvocation(nil, &out, &errs).WithTerminal(true)
+		code := peek(each.failing).Invoke(each.args, in)
 		if code != each.code || out.String() != each.out ||
 			each.errs != "" && errs.String() != each.errs {
 			t.Errorf("peek %q: code %d, out %q, errs %q; want %d, %q, %q",
@@ -157,11 +147,11 @@ func TestBareIsRefusedWhenItNamesNoVerb(t *testing.T) {
 func TestBareMayComeFirst(t *testing.T) {
 	tool := pzm.New("peek", "looks without touching", "", "", "", "")
 	tool.Bare("look")
-	tool.AtTerminal(atATerminal)
 	tool.Verb("look", verb.NoShort, "says what is there", "# look", "Example_look",
 		readsOnly, look)
 	var out, errs strings.Builder
-	if code := tool.Run(nil, &out, &errs); code != exitOK ||
+	in := pzm.NewInvocation(nil, &out, &errs).WithTerminal(true)
+	if code := tool.Invoke(nil, in); code != exitOK ||
 		out.String() != "nothing out of place\n" {
 		t.Errorf("code %d, out %q, errs %q", code, out.String(),
 			errs.String())
@@ -197,81 +187,10 @@ func TestBareMdShowsWhatTheToolSays(t *testing.T) {
 	}
 }
 
-// asking counts how often the tool asks whether a call is at a terminal.
-type asking struct{ times int }
-
-// at counts the question and says yes.
-func (count *asking) at(io.Reader, io.Writer) bool {
-	count.times++
-	return true
-}
-
-const (
-	// notAsked is how often the tool asks about a call with words. It's
-	// defined: never.
-	notAsked = 0
-	// askedOnce is how often it asks about a call with no words. It's
-	// defined: once.
-	askedOnce = 1
-)
-
-// Bare matters only to a call with no words. So with words the function
-// given to AtTerminal is never called.
-func TestACallWithWordsIsNotAskedAboutTheTerminal(t *testing.T) {
-	for _, words := range [][]string{{"look"}, {"-l"}, {"--help"},
-		{"nonsuch"}, {"tidy", "--dry-run"}} {
-		count := &asking{}
-		tool := peek(false)
-		tool.AtTerminal(count.at)
-		var out, errs strings.Builder
-		tool.Run(words, &out, &errs)
-		if count.times != notAsked {
-			t.Errorf("%q: asked %d times", words, count.times)
-		}
-	}
-}
-
-// Bare names no verb here. So the tool is not asked either, whether the
-// call has words or not.
-func TestATerminalIsNotAskedWhenNoVerbIsBare(t *testing.T) {
-	for _, words := range [][]string{nil, {}, {"foo-bar"}} {
-		count := &asking{}
-		tool, _ := built()
-		tool.AtTerminal(count.at)
-		var out, errs strings.Builder
-		tool.Run(words, &out, &errs)
-		if count.times != notAsked {
-			t.Errorf("%q: asked %d times", words, count.times)
-		}
-	}
-}
-
-// Anti-test: a call with no words is asked once, and a terminal there
-// runs the verb Bare named.
-func TestACallWithNoWordsIsAskedAboutTheTerminalOnce(t *testing.T) {
-	for _, words := range [][]string{nil, {}} {
-		count := &asking{}
-		tool := peek(false)
-		tool.AtTerminal(count.at)
-		var out, errs strings.Builder
-		tool.Run(words, &out, &errs)
-		if count.times != askedOnce ||
-			!strings.Contains(out.String(), "nothing out of place") {
-			t.Errorf("%q: asked %d times, out %q", words, count.times,
-				out.String())
-		}
-	}
-}
-
-// atATerminal says every call is at a terminal. The tests need it, since
-// their input and output never are one.
-func atATerminal(io.Reader, io.Writer) bool { return true }
-
 // Away from a terminal a bare call prints the help and runs nothing. That
 // is how an agent's shell runs it. The verb still runs by name.
 func TestABareCallAwayFromATerminalPrintsHelp(t *testing.T) {
 	tool := peek(false)
-	tool.AtTerminal(func(io.Reader, io.Writer) bool { return false })
 	var out, errs strings.Builder
 	if code := tool.Run(nil, &out, &errs); code != exitOK ||
 		!strings.HasPrefix(out.String(), "peek: looks without touching\n") ||
@@ -338,5 +257,46 @@ func TestOnlyATerminalIsATerminal(t *testing.T) {
 	if strings.Contains(string(raw), "nothing out of place") ||
 		!strings.HasPrefix(string(raw), "peek: ") {
 		t.Errorf("a bare call written to a file printed %q", raw)
+	}
+}
+
+func tidyRoom(call pzm.Call) error {
+	said := "tidied"
+	if call.DryRun() {
+		said = "would tidy"
+	}
+	_, err := fmt.Fprintln(call.Out(), said)
+	return err
+}
+
+func cannotSee(pzm.Call) error { return errors.New("could not see") }
+
+// One terminal invocation must not change how the next call to the same tool runs.
+func TestTerminalSelectionBelongsToOneInvocation(t *testing.T) {
+	tool := peek(false)
+	var out, errs strings.Builder
+	in := pzm.NewInvocation(nil, &out, &errs)
+	for _, terminal := range []bool{false, true, false} {
+		out.Reset()
+		if rc := tool.Invoke(nil, in.WithTerminal(terminal)); rc != exitOK || errs.Len() != none {
+			t.Fatal(rc, errs.String())
+		}
+		if terminal && out.String() != "nothing out of place\n" || !terminal && !strings.HasPrefix(out.String(), "peek: looks without touching\n") {
+			t.Fatal(terminal, out.String())
+		}
+	}
+}
+
+// Bare takes the canonical verb name even when the short spelling selects
+// the same handler on the command line.
+func TestBareRefusesAShortSelectorAsItsDeclarationName(t *testing.T) {
+	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
+	command := pzm.NewCommand("read", "read", "# read", "Example_read", readsOnly, unexpectedDispatch)
+	tool.Declare(command.WithShort('r'))
+	tool.Bare("-r")
+	var out, errs strings.Builder
+	code := tool.Invoke(nil, pzm.NewInvocation(nil, &out, &errs).WithTerminal(true))
+	if code != exitRefused || out.Len() != none || !strings.Contains(errs.String(), "pzm.Bare names -r, which is no verb of sample's") {
+		t.Fatal(code, out.String(), errs.String())
 	}
 }

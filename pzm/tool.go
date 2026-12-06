@@ -1,6 +1,5 @@
-// Package pzm is a command and its verbs, declared once and then parsed
-// and run by pzm. Tools never see the parser underneath. So the parser
-// can change without any tool changing.
+// Package pzm lets tools declare commands, flags, arguments and help, then
+// dispatch each invocation to its handler.
 package pzm
 
 import (
@@ -10,84 +9,104 @@ import (
 	"io/fs"
 	"os"
 	"slices"
+	"testing"
 
+	"github.com/janearc/puzzlemouth/internal/soleparser"
+	"github.com/janearc/puzzlemouth/share"
 	"github.com/janearc/puzzlemouth/verb"
 	"golang.org/x/term"
 )
 
+// emptyInput supplies EOF to commands invoked without an input stream.
+type emptyInput struct{}
+
+// Read supplies end of input when an invocation has no input stream.
+func (emptyInput) Read([]byte) (int, error) { return none, io.EOF }
+
 // Do is what a verb does when it runs.
 type Do func(call Call) error
 
-// Call is one run of a verb. It holds the arguments after the verb and
-// the flags it was given, what it reads and where it writes.
-type Call struct {
-	args  []string
-	in    io.Reader
-	out   io.Writer
-	verb  string
-	flags map[string]*flagValue
+// Presentation writes the verb's output in the mode selected for this invocation.
+// Finish flushes buffered assistive records. Dispatch calls it after a successful verb.
+type Presentation interface {
+	io.Writer
+	Record(label, value string) error
+	Path(label, path string) error
+	List(label string, items []string) error
+	Finish() error
 }
 
-// Args are the arguments the verb was given, its flags taken out.
-// Everything after a lone -- is an argument, however it looks.
+// Call supplies a handler with its arguments, options, streams and CPU grant.
+type Call struct {
+	output    Presentation
+	positions []Argument
+	config    any
+	toolName  string
+	args      []string
+	in        io.Reader
+	out       io.Writer
+	verb      string
+	flags     map[string]*flagValue
+	share     share.Share
+}
+
+// Args returns the positional arguments, including every word after the -- delimiter.
 func (call Call) Args() []string { return call.args }
 
-// In is what the verb reads: the tool's standard input, or what a test
-// gave RunWith.
+// In is the input the verb reads.
 func (call Call) In() io.Reader { return call.in }
 
 // Out is where the verb writes what it has to say.
 func (call Call) Out() io.Writer { return call.out }
 
-// Tool is a command and its verbs. It keeps anything wrong with how they
-// were declared until it is run.
-//
-// Declare everything before the first run. Declaring during a run is not
-// supported, and pzm takes no lock for it.
+// Output is the presentation handle for records, lists, paths and payloads.
+func (call Call) Output() Presentation { return call.output }
+
+// Tool holds a command's declarations and validates them before dispatch.
+// Complete all declarations before concurrent runs.
 type Tool struct {
-	name    verb.Name
-	help    verb.Help
-	stamps  stamps
-	settled *settled // what its config said, once it has been read
-	flags   []Flag
-	verbs   []declaredVerb
-	refused []error
-	bare    []verb.Name // what Bare named, each time it was called
-	// executable and terminal are decided once, by Run, at the edge:
-	// where the running binary is, and whether a call reads and writes
-	// terminals. Nothing below Run asks the system again.
+	libraryExamples map[string]fs.FS
+	files           fs.FS
+	arguments       map[string][]Argument
+	configuration   declaredConfig
+	aliases         map[string]string
+	name            verb.Name
+	help            verb.Help
+	stamps          BuildInfo
+	loadSettings    func() (*settings, error)
+	plan            *compiled
+	flags           []Flag
+	verbs           []declaredVerb
+	verbSelectors   map[string]int // bare name or dashed short to declaration index
+	flagSelectors   map[string]bool
+	refused         []error
+	bare            []verb.Name // what Bare named, each time it was called
+	// Run supplies the executable path and terminal state for this invocation.
 	executable string
 	terminal   bool
-	// atTerminal replaces terminal for a test; nil keeps terminal
-	atTerminal func(in io.Reader, out io.Writer) bool
 }
 
-// declaredVerb is a verb as a tool declared it: the verb and its flags,
-// and what it does.
+// declaredVerb holds a validated verb, its flags and its handler.
 type declaredVerb struct {
 	verb  verb.Verb
 	flags []Flag
 	do    Do
 }
 
-// New is a tool with no verbs yet. It takes the tool's name and line of
-// help, and the four stamps game builds into a command's main package.
-// Plain go build leaves them empty or "dev", and --age and --who say so.
+// New creates a tool with its name, summary and four Game build stamps.
+// Plain go builds may leave the stamps empty or set them to "dev".
 func New(name verb.Name, help verb.Help, build Build, built Built,
 	who Who, sids Sessions) *Tool {
-	return &Tool{name: name, help: help,
-		stamps: stamps{build, built, who, sids}}
+	return NewTool(name, help, NewBuildInfo(build, built, who, sids))
 }
 
-// Verb declares one of the tool's verbs, its facts and its flags. When
-// the verb cannot be, the refusal is kept and the tool does not run until
-// it is put right. Every verb whose facts say it writes is given
-// --dry-run.
+// Verb registers a verb, its effects, options and handler. Check reports
+// invalid declarations before dispatch. Verbs with write effects gain --dry-run.
 func (tool *Tool) Verb(name verb.Name, short verb.Short, help verb.Help,
 	page verb.Page, example verb.Example, facts verb.Facts, do Do,
 	flags ...Flag) {
-	// Help is held to the configured width when the tool is checked, as
-	// the config is not read until then.
+	tool.invalidatePlan()
+	// Check reads the configuration and validates the help width.
 	declared, err := verb.NewWithin(verb.Unlimited, name, short, help, page,
 		example, facts)
 	if err != nil {
@@ -98,79 +117,47 @@ func (tool *Tool) Verb(name verb.Name, short verb.Short, help verb.Help,
 		tool.refused = append(tool.refused, err)
 		return
 	}
-	if err := flagsRefusal(nil, flags); err != nil {
+	if err := flagsRefusal(nil, flags, make(map[string]bool)); err != nil {
 		tool.refused = append(tool.refused, fmt.Errorf("verb %s: %w",
 			name, err))
 		return
+	}
+	if tool.verbSelectors == nil {
+		tool.verbSelectors = make(map[string]int)
+	}
+	tool.verbSelectors[declared.Name()] = len(tool.verbs)
+	if short := declared.Short(); short != "" {
+		tool.verbSelectors[short] = len(tool.verbs)
 	}
 	// The tool keeps its own copy: flags is the caller's to change.
 	tool.verbs = append(tool.verbs,
 		declaredVerb{*declared, slices.Clone(flags), do})
 }
 
-// Bare names the verb a tool runs when nothing follows its name at a
-// terminal. That is a call whose input and output are both terminals.
-// Anywhere else a bare call prints the help, as a tool with no Bare
-// does. --help always prints it.
-//
-// Typed by a person at a terminal, the name gets the verb. Run bare by
-// an agent to learn what the tool is, it gets the usage.
-//
-// Name a verb that is safe to run by accident. One that only reads is
-// safe. So is a tuner that opens a screen and writes only when its keys
-// ask.
-//
-// The verb must be one of the tool's own. Check refuses any other name,
-// and a second Bare.
+// Bare selects a declared verb to run when no arguments are given and both
+// standard input and output are terminals. Elsewhere a bare call prints help.
+// Explicit --help always prints help. Choose a verb safe to run by accident.
+// Check rejects repeated Bare declarations and unknown verbs.
 func (tool *Tool) Bare(name verb.Name) {
+	tool.invalidatePlan()
 	tool.bare = append(tool.bare, name)
 }
 
-// AtTerminal replaces how the tool tells whether a call is at a
-// terminal. It is for tests: their input and output are never one. at
-// is asked of RunWith's in and out. It is asked only for a call with no
-// words, and only when Bare named a verb. Bare matters to nothing else.
-func (tool *Tool) AtTerminal(at func(in io.Reader, out io.Writer) bool) {
-	tool.atTerminal = at
-}
-
-// terminals is whether in and out are both a terminal: each an open file
-// that is one. /dev/null, a pipe and a file are not, and neither is
-// anything that is no file. The second is not asked if the first is not.
+// terminals reports whether both streams are open terminal files.
 func terminals(in io.Reader, out io.Writer) bool {
 	return isTerminal(in) && isTerminal(out)
 }
 
-// isTerminal is whether an end of a call is an open file that is a
-// terminal.
+// isTerminal reports whether the supplied stream is an open terminal file.
 func isTerminal(end any) bool {
-	file, isFile := end.(*os.File)
-	if !isFile {
-		return false
+	if file, ok := end.(*os.File); ok {
+		descriptor := int(file.Fd())
+		return term.IsTerminal(descriptor)
 	}
-	descriptor := int(file.Fd())
-	return term.IsTerminal(descriptor)
+	return false
 }
 
-// bareHere is the verb a call with nothing after the tool runs here. At
-// a terminal that is the one Bare named; anywhere else it is "".
-func (tool *Tool) bareHere(in io.Reader, out io.Writer) verb.Name {
-	bare := tool.bareVerb()
-	if bare == "" {
-		return ""
-	}
-	here := tool.terminal
-	if tool.atTerminal != nil {
-		here = tool.atTerminal(in, out)
-	}
-	if !here {
-		return ""
-	}
-	return bare
-}
-
-// bareRefusals are what is wrong with what Bare named: a second Bare, or
-// a name that is none of the tool's verbs.
+// bareRefusals reports repeated Bare declarations and unknown targets.
 func (tool *Tool) bareRefusals() []error {
 	var refused []error
 	if times := len(tool.bare); times > one {
@@ -190,7 +177,8 @@ func (tool *Tool) bareRefusals() []error {
 
 // declares is whether one of the tool's own verbs has the name.
 func (tool *Tool) declares(name verb.Name) bool {
-	return slices.ContainsFunc(tool.verbs, named{name}.has)
+	i, ok := tool.verbSelectors[string(name)]
+	return ok && tool.verbs[i].verb.Name() == string(name)
 }
 
 // bareVerb is the verb the tool runs bare, or "" when it prints its help.
@@ -202,10 +190,14 @@ func (tool *Tool) bareVerb() verb.Name {
 }
 
 // Flags declares the tool's own flags. Every verb answers to them, given
-// before the verb or among its words. It may be called more than once;
-// each call is checked against the flags already declared.
+// before the verb or among its words. Each call is checked against
+// already declared flags.
 func (tool *Tool) Flags(flags ...Flag) {
-	if err := flagsRefusal(tool.flags, flags); err != nil {
+	tool.invalidatePlan()
+	if tool.flagSelectors == nil {
+		tool.flagSelectors = make(map[string]bool)
+	}
+	if err := flagsRefusal(tool.flags, flags, tool.flagSelectors); err != nil {
 		tool.refused = append(tool.refused, fmt.Errorf("tool %s: %w",
 			tool.name, err))
 		return
@@ -213,9 +205,7 @@ func (tool *Tool) Flags(flags ...Flag) {
 	tool.flags = append(tool.flags, flags...)
 }
 
-// verbRefusal is why a verb that is sound on its own still cannot be one
-// of this tool's. It has nothing to do, or a name pzm gives or keeps. Or
-// its name or short flag is pzm's or another verb's.
+// verbRefusal checks the handler and rejects reserved or conflicting command selectors.
 func (tool *Tool) verbRefusal(declared verb.Verb, do Do) error {
 	name := declared.Name()
 	if err := givenByPzm(name); err != nil {
@@ -230,38 +220,64 @@ func (tool *Tool) verbRefusal(declared verb.Verb, do Do) error {
 	case declared.Short() == "-h":
 		return fmt.Errorf("verb %s: -h is pzm's own, for help", name)
 	}
-	for _, other := range tool.verbs {
-		short := declared.Short()
-		sameShort := short != "" && other.verb.Short() == short
-		if other.verb.Name() == name || sameShort {
-			return fmt.Errorf("verb %s: its name or short flag "+
-				"is %s's", name, other.verb.Name())
+	earliest := len(tool.verbs)
+	for _, selector := range [...]string{name, declared.Short()} {
+		if i, exists := tool.verbSelectors[selector]; exists {
+			earliest = min(earliest, i)
 		}
+	}
+	if earliest < len(tool.verbs) {
+		return fmt.Errorf("verb %s: its name or short flag is %s's", name, tool.verbs[earliest].verb.Name())
 	}
 	return nil
 }
 
-// flagsRefusal is why flags cannot be declared after those already
-// declared. Each flag is held to flagRefusals against the flags before
-// it, already declared or not.
-func flagsRefusal(already, flags []Flag) error {
+// flagsRefusal checks new flags against each other and the existing declarations.
+func flagsRefusal(already, flags []Flag, known map[string]bool) error {
 	var refused []error
 	for i, each := range flags {
-		before := slices.Concat(already, flags[:i])
-		refused = append(refused, flagRefusals(each, before)...)
+		refused = append(refused, flagRefusals(each)...)
+		name, short := each.declared.Name(), each.declared.Short()
+		if name == "" {
+			continue
+		}
+		// Scan only on a collision, to report every earlier declaration in order.
+		if known[name] || known[short] {
+			for _, group := range [][]Flag{already, flags[:i]} {
+				for _, other := range group {
+					if clash(each, other) {
+						err := fmt.Errorf("flag %s: its name or short flag is %s's", each.declared.Long(), other.declared.Long())
+						refused = append(refused, err)
+					}
+				}
+			}
+		}
+		known[name] = true
+		if short != "" {
+			known[short] = true
+		}
+	}
+	if len(refused) != none {
+		// A rejected batch contributes no flags to the next declaration.
+		clear(known)
+		for _, flag := range already {
+			known[flag.declared.Name()] = true
+			if short := flag.declared.Short(); short != "" {
+				known[short] = true
+			}
+		}
 	}
 	return errors.Join(refused...)
 }
 
-// flagRefusals is why one flag cannot be declared beside those before
-// it.
-func flagRefusals(each Flag, before []Flag) []error {
+// flagRefusals checks a flag independently of its neighbors.
+func flagRefusals(each Flag) []error {
 	switch {
 	case each.err != nil:
 		return []error{each.err}
 	case each.declared.Name() == "":
 		return []error{errors.New("a flag not made by pzm.Switch, " +
-			"pzm.Value or pzm.List")}
+			"pzm.Value, pzm.OptionalValue or pzm.List")}
 	}
 	long := each.declared.Long()
 	var refused []error
@@ -273,41 +289,43 @@ func flagRefusals(each Flag, before []Flag) []error {
 		refused = append(refused, fmt.Errorf("flag %s: the name or "+
 			"short flag is pzm's own", long))
 	}
-	for _, other := range before {
-		if clash(each, other) {
-			beside := other.declared.Long()
-			refused = append(refused, fmt.Errorf("flag %s: its "+
-				"name or short flag is %s's", long, beside))
-		}
-	}
 	return refused
 }
 
-// clash is whether two flags share a name or a short flag. Every caller
-// asks of a sound flag. One that could not be made has no name and no
-// short flag, so it clashes with no sound one.
+// clash checks whether two flags share a long name or short option.
 func clash(one, other Flag) bool {
 	short := one.declared.Short()
 	return one.declared.Name() == other.declared.Name() ||
 		short != "" && short == other.declared.Short()
 }
 
-// Check is everything wrong with how the tool's verbs and flags were
-// declared, or nothing; a tool's tests call it.
-func (tool *Tool) Check() error {
+// validate collects declaration, configuration and help-width errors before dispatch.
+func (tool *Tool) validate() error {
 	refused := append(slices.Clone(tool.refused), tool.clashes()...)
+	if _, err := verb.NewFlag(verb.Unlimited, tool.name, verb.NoShort, tool.help); err != nil {
+		refused = append(refused, fmt.Errorf("tool declaration: %w", err))
+	}
 	if set, err := tool.settings(); err != nil {
 		refused = append(refused, err)
 	} else {
 		refused = append(refused, tool.helpRefusals(set.width)...)
 	}
+	refused = append(refused, tool.compatibilityErrors()...)
+	var unknown []string
+	for name := range tool.arguments {
+		if !tool.declares(verb.Name(name)) {
+			unknown = append(unknown, name)
+		}
+	}
+	slices.Sort(unknown)
+	for _, name := range unknown {
+		refused = append(refused, fmt.Errorf("arguments for unknown verb %s", name))
+	}
 	bare := tool.bareRefusals()
 	return errors.Join(append(refused, bare...)...)
 }
 
-// clashes is each of the tool's own flags that shares a name or a short
-// flag with a verb or with one of a verb's flags. The tool's flags are
-// every verb's, and asking for one must say which.
+// clashes reports ambiguous selectors across tool flags, commands and command flags.
 func (tool *Tool) clashes() []error {
 	var refused []error
 	for _, toolFlag := range tool.flags {
@@ -316,46 +334,29 @@ func (tool *Tool) clashes() []error {
 			refused = append(refused, clashed...)
 		}
 	}
-	for _, each := range tool.verbs {
-		for _, verbFlag := range each.flags {
-			asks := tool.asksFor(verbFlag, each)
-			refused = append(refused, asks...)
+	for _, owner := range tool.verbs {
+		for _, flag := range owner.flags {
+			byName, hasName := tool.verbSelectors[flag.declared.Name()]
+			if hasName {
+				name := tool.verbs[byName].verb.Name()
+				refused = append(refused, askedFor(owner, flag, name))
+			}
+			if i, ok := tool.verbSelectors[flag.declared.Short()]; ok && (!hasName || i != byName) {
+				name := tool.verbs[i].verb.Name()
+				refused = append(refused, askedFor(owner, flag, name))
+			}
 		}
 	}
 	return refused
-}
-
-// asksFor is how a verb's flag clashes with the flags that ask for a
-// verb: it has a verb's name or a verb's short flag. Before the verb
-// pzm reads such a word as asking for that verb, so the flag could not
-// be given there.
-func (tool *Tool) asksFor(verbFlag Flag, owner declaredVerb) []error {
-	var refused []error
-	for _, each := range tool.verbs {
-		if asks(verbFlag, each) {
-			why := askedFor(owner, verbFlag, each)
-			refused = append(refused, why)
-		}
-	}
-	return refused
-}
-
-// asks is whether the flag has the name or the short flag of the verb.
-func asks(flag Flag, each declaredVerb) bool {
-	short := flag.declared.Short()
-	return flag.declared.Name() == each.verb.Name() ||
-		short != "" && short == each.verb.Short()
 }
 
 // askedFor is the refusal of a flag of owner's that asks for a verb.
-func askedFor(owner declaredVerb, flag Flag, each declaredVerb) error {
+func askedFor(owner declaredVerb, flag Flag, name string) error {
 	return fmt.Errorf("verb %s: flag %s has the name or short flag that "+
-		"asks for verb %s", owner.verb.Name(), flag.declared.Long(),
-		each.verb.Name())
+		"asks for verb %s", owner.verb.Name(), flag.declared.Long(), name)
 }
 
-// clashesWith is how one of the tool's flags clashes with one verb: its
-// name or short flag, or one of its flags.
+// clashesWith reports conflicts between a tool-wide flag and one command or its flags.
 func clashesWith(toolFlag Flag, each declaredVerb) []error {
 	var refused []error
 	long, short := toolFlag.declared.Long(), toolFlag.declared.Short()
@@ -375,30 +376,35 @@ func clashesWith(toolFlag Flag, each declaredVerb) []error {
 	return refused
 }
 
-// Examples is Check, and verb.Check over the tool's verbs with the tool's
-// own test files. Every verb's example must be there, and go test holds
-// it to what it prints. The tool's tests call it with os.DirFS(".").
-func (tool *Tool) Examples(tests fs.FS) error {
+// Examples checks declarations, parser imports, executable examples and CPU
+// workloads. Pass the module's test sources, usually os.DirFS(".").
+func (tool *Tool) Examples(tests fs.FS, workloads ...CPUWorkload) error {
 	verbs := make([]*verb.Verb, none, len(tool.verbs))
 	for place := range tool.verbs {
-		verbs = append(verbs, &tool.verbs[place].verb)
+		declared := &tool.verbs[place].verb
+		if src := tool.libraryExamples[declared.Name()]; src != nil {
+			if err := verb.Check(src, declared); err != nil {
+				return err
+			}
+		} else {
+			verbs = append(verbs, declared)
+		}
 	}
-	return errors.Join(tool.Check(), verb.Check(tests, verbs...))
+	if err := errors.Join(tool.Check(), CheckParserImports(tests), verb.Check(tests, verbs...)); err != nil {
+		return err
+	}
+	return tool.CheckShares(workloads...)
 }
 
-// Run is RunWith, the verb reading the tool's standard input. It is the
-// edge: it asks the system once where the running binary is and whether
-// standard input and out are terminals, and the tool is handed those
-// plain values.
-//
-// A tool that cannot tell where it is running is refused with exit 2.
+// Run dispatches args with standard input, the supplied output streams and
+// the running binary's path and terminal state. An unavailable executable
+// path produces exit status 2.
 func (tool *Tool) Run(args []string, out, errs io.Writer) int {
 	path, err := os.Executable()
 	return tool.start(args, os.Stdin, out, errs, path, err)
 }
 
-// start is Run with what the edge found handed in: the path of the
-// running binary, or why it is not known.
+// start runs the command with the executable lookup result and stream terminal state.
 func (tool *Tool) start(args []string, in io.Reader, out,
 	errs io.Writer, path string, unknown error) int {
 	if unknown != nil {
@@ -406,73 +412,79 @@ func (tool *Tool) start(args []string, in io.Reader, out,
 			tool.name, unknown)
 		return statusUnread
 	}
-	tool.executable = path
-	tool.terminal = terminals(in, out)
-	return tool.RunWith(args, in, out, errs)
+	invocation := *tool
+	invocation.executable = path
+	invocation.terminal = len(args) == none && terminals(in, out)
+	return invocation.RunWith(args, in, out, errs)
 }
 
-// RunWith runs the verb args ask for, reading in and writing to out and
-// errs. Its result is 0 when the verb ran and 1 when the verb failed. It
-// is 2 when nothing could be run, such as for a flag given wrong. Help
-// that could not be written to out is the same.
-//
-// The parser's own words refuse a flag it will not take.
-//
-// With nothing after its name at a terminal the tool runs the verb Bare
-// named.
+// RunWith dispatches args using the supplied streams. It returns 0 on success,
+// 1 for a handler error, and 2 for invalid input, declarations or help output
+// failures. A nil input reads as EOF. Nil output streams discard writes.
+// An invocation without arguments runs the Bare command at a terminal and
+// prints root help otherwise.
 func (tool *Tool) RunWith(args []string, in io.Reader, out,
 	errs io.Writer) int {
-	if err := tool.Check(); err != nil {
+	if in == nil {
+		in = emptyInput{}
+	}
+	if out == nil {
+		out = io.Discard
+	}
+	if errs == nil {
+		errs = io.Discard
+	}
+	err := soleparser.Check(testing.Testing())
+	if err == nil {
+		err = tool.Check()
+	}
+	if err != nil {
 		fmt.Fprintf(errs, "%s: %v\n", tool.name, err)
 		return statusUnread
 	}
-	if len(args) == none {
-		if bare := tool.bareHere(in, out); bare != "" {
+	if len(args) == none && tool.terminal {
+		if bare := tool.bareVerb(); bare != "" {
 			args = []string{string(bare)}
 		}
 	}
-	var unwritten error
-	root := tool.root(in, out, errs, &unwritten)
+	if page, ok := tool.simpleHelp(args); ok {
+		if _, err := io.WriteString(out, page); err != nil {
+			fmt.Fprintf(errs, "%s: %v\n", tool.name, err)
+			return statusUnread
+		}
+		return statusRan
+	}
+	var result dispatchResult
 	words, err := tool.verbFirst(args)
 	if err == nil {
+		root := tool.root(in, out, errs, &result, words[first])
 		root.SetArgs(words)
 		err = root.Execute()
 	}
+	return result.report(tool.name, errs, err)
+}
+
+// dispatchResult holds the name of the handler entered during this invocation
+// and any error returned through a Cobra help callback.
+type dispatchResult struct {
+	handler string
+	helpErr error
+}
+
+// report distinguishes errors raised before the handler from errors in the
+// handler or its final output flush.
+func (result dispatchResult) report(tool verb.Name, errs io.Writer, err error) int {
 	if err == nil {
-		err = unwritten
+		err = result.helpErr
 	}
-	var failing failed
 	switch {
 	case err == nil:
 		return statusRan
-	case errors.As(err, &failing):
-		fmt.Fprintf(errs, "%s %s: %v\n", tool.name, failing.name,
-			failing)
+	case result.handler != "":
+		fmt.Fprintf(errs, "%s %s: %v\n", tool, result.handler, err)
 		return statusFailed
 	default:
-		fmt.Fprintf(errs, "%s: %v\n", tool.name, err)
+		fmt.Fprintf(errs, "%s: %v\n", tool, err)
 		return statusUnread
 	}
-}
-
-// failed is a verb that ran and failed, told apart from a tool that could
-// not run one.
-type failed struct {
-	name string
-	err  error
-}
-
-// Error is why the verb failed.
-func (failing failed) Error() string { return failing.err.Error() }
-
-// Unwrap is the verb's own error, kept so errors.Is and errors.As reach
-// it.
-func (failing failed) Unwrap() error { return failing.err }
-
-// named is a verb name, to find the tool's own verb that has it.
-type named struct{ name verb.Name }
-
-// has is whether the declared verb has the name.
-func (looked named) has(each declaredVerb) bool {
-	return each.verb.Name() == string(looked.name)
 }

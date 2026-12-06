@@ -28,8 +28,9 @@ func readWidth(t *testing.T, text string) (widthFile, error) {
 
 // A help-width line sets the width to its one word.
 func TestAWidthIsReadFromItsLine(t *testing.T) {
+	const requestedWidth = 90 // Defined by the config line below.
 	got, err := readWidth(t, "help-width 90\n")
-	if err != nil || got.Width != 90 {
+	if err != nil || got.Width != requestedWidth {
 		t.Errorf("got %d, %v", got.Width, err)
 	}
 }

@@ -1,0 +1,84 @@
+package pzm
+
+import (
+	"errors"
+	"io"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/janearc/puzzlemouth/internal/policy"
+	"github.com/janearc/puzzlemouth/verb"
+)
+
+// endReading is the second of two readings, as defined by a workload CPU interval.
+const endReading = 2
+
+// A percent of a second is defined as ten milliseconds. Use a time fixture
+// independent of the implementation's conversion from percent to cores.
+const onePercentOfSecond = 10 * time.Millisecond
+
+func TestShareMeasurementThresholds(t *testing.T) {
+	minimum := time.Duration(policy.Int("cpu-check-minimum-ms")) * time.Millisecond
+	ceiling := onePercentOfSecond * time.Duration(policy.Int("cpu-check-ceiling-percent"))
+	for _, tc := range []struct {
+		cpu, elapsed time.Duration
+		units        uint64
+		want         string
+	}{
+		{time.Second, time.Second, none, "no units"},
+		{minimum - one, time.Second, one, "at least 100ms"},
+		{minimum, time.Second, one, ""},
+		{ceiling, time.Second, one, ""},
+		{ceiling + one, time.Second, one, "cores"},
+	} {
+		var report strings.Builder
+		err := (NewCPUWorkload("work").WithReport(&report)).assess(tc.cpu, tc.elapsed, tc.units)
+		if !strings.HasPrefix(report.String(), "work: ") || (err == nil) != (tc.want == "") || (err != nil && !strings.Contains(err.Error(), tc.want)) {
+			t.Fatal(tc, err, report.String())
+		}
+	}
+	reader, writer := io.Pipe()
+	reader.Close()
+	if err := NewCPUWorkload("work").WithReport(writer).assess(time.Second, time.Second, one); !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatal(err)
+	}
+	if err := new(Tool).CheckShares(); err == nil {
+		t.Fatal("uninitialized tool checked")
+	}
+}
+
+func TestCPUAccountingFailureFailsTheConsumingWorkload(t *testing.T) {
+	for failOn := one; failOn <= endReading; failOn++ {
+		tool := NewTool("sample", "sample", BuildInfo{})
+		counter := failingCounter{failOn: failOn}
+		facts := verb.NewFacts(verb.WritesNothing, verb.LeavesAlone, verb.ThisMachine, verb.NoOne, verb.FullCPU)
+		tool.Declare(NewCommand("work", "work", "# work", "Example_work", facts, counter.work))
+
+		if err := tool.Check(); err != nil {
+			t.Fatal(err)
+		}
+		err := tool.checkWorkload(NewCPUWorkload("work"), counter.read)
+		if err == nil || !strings.Contains(err.Error(), "CPU counter unavailable") || counter.reads != failOn || counter.ran != (failOn == endReading) {
+			t.Fatalf("failure at read %d: reads=%d handler ran=%t err=%v", failOn, counter.reads, counter.ran, err)
+		}
+	}
+}
+
+// failingCounter controls which side of a handler loses CPU accounting.
+type failingCounter struct {
+	failOn, reads int
+	ran           bool
+}
+
+// work records whether accounting allowed the handler to start.
+func (counter *failingCounter) work(Call) error { counter.ran = true; return nil }
+
+// read fails only at the selected boundary.
+func (counter *failingCounter) read() (time.Duration, error) {
+	counter.reads++
+	if counter.reads == counter.failOn {
+		return none, errors.New("CPU counter unavailable")
+	}
+	return time.Second, nil
+}

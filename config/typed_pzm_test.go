@@ -34,8 +34,8 @@ type signerStandIn struct {
 }
 
 func (signer *signerStandIn) SetLine(line config.Line) error {
-	signer.Who = line.Words[onlyWord]
-	signer.Name = line.Tail
+	signer.Who = line.Words()[onlyWord]
+	signer.Name = line.Tail()
 	return nil
 }
 
@@ -45,7 +45,7 @@ type widthStandIn int
 var errWidth = errors.New("a width is a whole number above zero")
 
 func (width *widthStandIn) SetLine(line config.Line) error {
-	got, err := strconv.Atoi(line.Words[onlyWord])
+	got, err := strconv.Atoi(line.Words()[onlyWord])
 	if err != nil || got < smallestWidth {
 		return errWidth
 	}
@@ -65,6 +65,7 @@ func pzmSettingsFile(t *testing.T, text []byte) string {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	path := filepath.Join(home, "pzm.settings")
 	err := os.WriteFile(path, text, 0o600)
 	if err != nil {
@@ -135,8 +136,8 @@ func TestPzmsSettingsListSignerAndHelpWidth(t *testing.T) {
 	var keys []string
 	tails := map[string]bool{}
 	for _, each := range schema.Settings() {
-		keys = append(keys, each.Key)
-		tails[each.Key] = each.Tail
+		keys = append(keys, each.Key())
+		tails[each.Key()] = each.Tail()
 	}
 	if !slices.Equal(keys, []string{"signer", "help-width"}) {
 		t.Errorf("the keys were %v", keys)

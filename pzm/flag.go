@@ -9,9 +9,8 @@ import (
 	"github.com/janearc/puzzlemouth/verb"
 )
 
-// kind is how a flag takes its value. Switches take none and values take
-// one word; lists take one word and split it on commas. --help, refusals
-// and doc/flags.md name the kinds the same way.
+// kind is how a flag takes its value. Switches take none, values take one word,
+// lists take one word and split on commas.
 type kind int
 
 const (
@@ -28,13 +27,13 @@ func (each kind) String() string {
 	return [...]string{"switch", "value", "list"}[each]
 }
 
-// Flag is one flag of a verb or of the whole tool. Switch, Value and List
-// make one. One that cannot be made keeps why, and then the tool does not
-// run.
+// Flag declares one command or tool option. Use Switch, Value, OptionalValue
+// or List to construct it. Tool.Check reports errors in the declaration.
 type Flag struct {
-	declared verb.Flag
-	kind     kind
-	err      error
+	optional, legacy bool
+	declared         verb.Flag
+	kind             kind
+	err              error
 }
 
 // Switch is a flag that is on when given, and takes no value: --loud.
@@ -62,8 +61,7 @@ func newFlag(name verb.Name, short verb.Short, help verb.Help,
 	return Flag{declared: *declared, kind: how}
 }
 
-// flagValue is what one run of the tool gave a flag, as the parser
-// underneath sets it.
+// flagValue holds the option state for one invocation.
 type flagValue struct {
 	flag  Flag
 	given bool
@@ -71,19 +69,12 @@ type flagValue struct {
 	items []string
 }
 
-// errTwice is why a flag given a second time is refused: which of the two
-// was meant is not pzm's to guess.
+// errTwice reports a repeated occurrence of the same option.
 var errTwice = errors.New("it is given twice")
 
-// Set takes the flag's value as the command line gives it.
-//
-// Lists split the value on commas. The empty value is the empty list,
-// and an empty item is refused.
-//
-// Switches take no value. The parser hands a bare switch its own long
-// form, such as --loud. So a switch given any value is told apart and
-// refused, "true" among them. Then a refusal that quotes the value quotes
-// the flag.
+// Set records the parsed option once. Lists split on commas and reject empty
+// items. An empty list value is allowed. For a bare switch, pflag supplies
+// its long spelling. That spelling is the only accepted switch value.
 func (value *flagValue) Set(text string) error {
 	switch {
 	case value.given:
@@ -124,8 +115,8 @@ func (call Call) Value(name string) string {
 	return call.flag(name, valueKind).text
 }
 
-// List is the items given to the list flag name. The empty value gives
-// none, and a flag not given gives nil.
+// List returns the comma-separated items. An omitted flag yields nil and an
+// explicit empty value yields an empty list. Given distinguishes the two.
 func (call Call) List(name string) []string {
 	return call.flag(name, listKind).items
 }
@@ -138,9 +129,8 @@ func (call Call) Given(name string) bool {
 	panic(call.undeclared(name, "flag"))
 }
 
-// flag is the flag name as this run was given it. Asking for a flag the
-// verb did not declare is a bug in the tool, and so is asking for it as
-// another kind. The panic says which.
+// flag returns the declared flag of the requested kind. A handler asking for
+// an undeclared flag or the wrong kind panics with the verb and flag names.
 func (call Call) flag(name string, want kind) *flagValue {
 	value, ok := call.flags[name]
 	if !ok || value.flag.kind != want {
@@ -150,8 +140,7 @@ func (call Call) flag(name string, want kind) *flagValue {
 	return value
 }
 
-// undeclared is what a verb that asked for a flag it does not have is
-// told.
+// undeclared is what a verb gets when it asks for an undeclared flag.
 func (call Call) undeclared(name, what string) string {
 	return fmt.Sprintf("pzm: %s asks for --%s, which it does not declare "+
 		"as a %s", call.verb, name, what)

@@ -1,10 +1,12 @@
 package config_test
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/janearc/puzzlemouth/config"
+	"go.uber.org/mock/gomock"
 )
 
 func TestReadingIntoNothingIsRefused(t *testing.T) {
@@ -20,7 +22,7 @@ func TestTheZeroSchemaRefusesEveryLine(t *testing.T) {
 	var into scalarFile
 	err := schema.Read(readName, lines("name game"), &into)
 	refusedAt(t, err, lineOne, "name")
-	if len(schema.Settings()) != 0 {
+	if schema.Settings() != nil {
 		t.Error("the zero schema holds settings")
 	}
 }
@@ -47,7 +49,7 @@ func TestAnEmptyTailAfterTheLastWordIsAMissingTail(t *testing.T) {
 
 func TestADoubleColonIsAWordWhereNoTailIsTaken(t *testing.T) {
 	got, err := readInto(t, sliceFile{}, lines("words listen ::1 ::"))
-	if err != nil || len(got.Words) != 1 || len(got.Words[0]) != lineThree {
+	if err != nil || !reflect.DeepEqual(got.Words, [][]string{{"listen", "::1", "::"}}) {
 		t.Errorf("read %+v, %v", got, err)
 	}
 }
@@ -148,14 +150,12 @@ func TestAnOpeningTypeItCannotFillIsRefusedByField(t *testing.T) {
 }
 
 type hidden struct {
+	//lint:ignore U1000 This field exercises reflection over an unexported tagged field.
 	secret string `config:"secret,1" help:"nobody can set this"`
 }
 
 func TestATaggedFieldThatIsNotExportedIsRefusedByField(t *testing.T) {
 	refusedByField[hidden](t, "secret")
-	if (hidden{secret: "kept"}).secret != "kept" {
-		t.Error("the field holds what it is given")
-	}
 }
 
 type bothTags struct {
@@ -210,16 +210,72 @@ func TestARangeFromZeroIsAllowed(t *testing.T) {
 
 func TestSettingsAreACopyTheCallerMayChange(t *testing.T) {
 	schema := buildSchema[documented](t)
-	for _, each := range schema.Settings() {
-		each.Key = "changed"
-		if len(each.In) > 0 {
-			each.In[0].Key = "changed"
+	settings := schema.Settings()
+	for index, each := range settings {
+		if children := each.In(); children != nil {
+			clear(children)
 		}
+		settings[index] = config.Setting{}
 	}
 	for _, each := range schema.Settings() {
-		if each.Key == "changed" || len(each.In) > 0 &&
-			each.In[0].Key == "changed" {
-			t.Errorf("the schema was changed through Settings: %+v", each)
+		if each.Key() == "" {
+			t.Fatal("changed the schema through its returned list")
 		}
+		for _, child := range each.In() {
+			if child.Key() == "" {
+				t.Fatal("changed the schema through an inner list")
+			}
+		}
+	}
+
+}
+
+func TestBlocksReplaceDefaultsOnceAndDiagnoseTheirOwnKeys(t *testing.T) {
+	original := projectFile{Project: []project{{Name: "default", Road: "original"}}}
+	got, err := readInto(t, original, lines("project alpha", "  road a", "project beta", "  dist b"))
+	if err != nil || !reflect.DeepEqual(got.Project, []project{{Name: "alpha", Road: "a"}, {Name: "beta", Dist: "b"}}) {
+		t.Fatal(got, err)
+	}
+	if !reflect.DeepEqual(original.Project, []project{{Name: "default", Road: "original"}}) {
+		t.Fatal(original)
+	}
+	_, err = readInto(t, original, lines("project alpha", "  typo x"))
+	if err == nil || !strings.Contains(err.Error(), "this is not a key of project; its keys are") {
+		t.Fatal(err)
+	}
+	_, err = readInto(t, tailsFile{}, lines("run ::"))
+	if err == nil || !strings.Contains(err.Error(), "takes 1 word, and this line has 0") {
+		t.Fatal(err)
+	}
+}
+
+type privateSetter struct{ values map[string]string }
+
+func (setter *privateSetter) SetLine(config.Line) error {
+	setter.values["changed"] = "changed"
+	return nil
+}
+func TestUnsafeSetterDefaultsAreRefusedBeforeSetLine(t *testing.T) {
+	type settings struct {
+		Setting privateSetter `config:"setting,1" help:"test value"`
+	}
+	initial := settings{Setting: privateSetter{values: map[string]string{"original": "unchanged"}}}
+	_, err := readInto(t, initial, lines("setting one"))
+	if err == nil || !strings.Contains(err.Error(), "cannot isolate mutable default") || !reflect.DeepEqual(initial.Setting.values, map[string]string{"original": "unchanged"}) {
+		t.Fatal(err, initial)
+	}
+}
+
+func TestSetterWithAnExternalControllerIsRefusedBeforeDispatch(t *testing.T) {
+	type file struct {
+		Setting config.MockLineSetter `config:"setting,1" help:"one externally observed setting"`
+	}
+	controller := gomock.NewController(t)
+	setter := config.NewMockLineSetter(controller)
+	const noDispatch = 0 // Defined as zero calls before the reader isolates the default.
+	setter.EXPECT().SetLine(gomock.Any()).Times(noDispatch)
+	_, err := readInto(t, file{Setting: *setter}, lines("setting changed"))
+	if err == nil || !strings.Contains(err.Error(), "cannot isolate mutable default") {
+		t.Fatalf("expected the isolation refusal, got %v", err)
 	}
 }

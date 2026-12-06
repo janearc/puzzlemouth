@@ -1,0 +1,11 @@
+numbers:
+  - name: output-default-columns
+    value: 80
+    says: fallback line width in cells when terminal dimensions are unavailable
+    kind: picked
+    by: Puzzlemouth maintainers in 23e4e8b (output/output.go), 2026-12-05
+  - name: output-list-head
+    value: 5
+    says: number of initial list entries retained in agent output
+    kind: picked
+    by: Puzzlemouth maintainers in 23e4e8b (output/output.go), 2026-12-05

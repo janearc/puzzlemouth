@@ -570,7 +570,7 @@ errs "demo: there is no verb nonsuch\n"
 
 args "-" "--help"
 code 0
-out "demo: a tool for testing dispatch\n\n  tidy     -t   takes away what is old\n  look     -l   looks\n  plain    -p   takes no flags\n  boom          fails\n\nfor every verb:\n  --quiet, -q          says less\n  --roots, -r VALUE    where the roots are\n\ndemo VERB [ARGS], or demo --VERB [ARGS]\n--help for this, --agent-help for the same, for an agent\n--age and --who for which build this is, and who made it\n"
+out "demo: a tool for testing dispatch\n\n  tidy     -t   takes away what is old\n  look     -l   looks\n  plain    -p   takes no flags\n  boom          fails\n\nfor every verb:\n  --quiet, -q          says less\n  --roots, -r VALUE    where the roots are\n\ndemo VERB [ARGS], or demo --VERB [ARGS]\n--help for this, --agent-help for the same, for an agent\n--age and --who for which build this is, and who made it\n--output-mode human|agent|assistive or --assistive-output for presentation\n"
 errs ""
 
 args "-"
@@ -805,17 +805,17 @@ errs "demo: unknown flag: --look\n"
 
 args "--help"
 code 0
-out "demo: a tool for testing dispatch\n\n  tidy     -t   takes away what is old\n  look     -l   looks\n  plain    -p   takes no flags\n  boom          fails\n\nfor every verb:\n  --quiet, -q          says less\n  --roots, -r VALUE    where the roots are\n\ndemo VERB [ARGS], or demo --VERB [ARGS]\n--help for this, --agent-help for the same, for an agent\n--age and --who for which build this is, and who made it\n"
+out "demo: a tool for testing dispatch\n\n  tidy     -t   takes away what is old\n  look     -l   looks\n  plain    -p   takes no flags\n  boom          fails\n\nfor every verb:\n  --quiet, -q          says less\n  --roots, -r VALUE    where the roots are\n\ndemo VERB [ARGS], or demo --VERB [ARGS]\n--help for this, --agent-help for the same, for an agent\n--age and --who for which build this is, and who made it\n--output-mode human|agent|assistive or --assistive-output for presentation\n"
 errs ""
 
 args "-h"
 code 0
-out "demo: a tool for testing dispatch\n\n  tidy     -t   takes away what is old\n  look     -l   looks\n  plain    -p   takes no flags\n  boom          fails\n\nfor every verb:\n  --quiet, -q          says less\n  --roots, -r VALUE    where the roots are\n\ndemo VERB [ARGS], or demo --VERB [ARGS]\n--help for this, --agent-help for the same, for an agent\n--age and --who for which build this is, and who made it\n"
+out "demo: a tool for testing dispatch\n\n  tidy     -t   takes away what is old\n  look     -l   looks\n  plain    -p   takes no flags\n  boom          fails\n\nfor every verb:\n  --quiet, -q          says less\n  --roots, -r VALUE    where the roots are\n\ndemo VERB [ARGS], or demo --VERB [ARGS]\n--help for this, --agent-help for the same, for an agent\n--age and --who for which build this is, and who made it\n--output-mode human|agent|assistive or --assistive-output for presentation\n"
 errs ""
 
 args "help"
 code 0
-out "demo: a tool for testing dispatch\n\n  tidy     -t   takes away what is old\n  look     -l   looks\n  plain    -p   takes no flags\n  boom          fails\n\nfor every verb:\n  --quiet, -q          says less\n  --roots, -r VALUE    where the roots are\n\ndemo VERB [ARGS], or demo --VERB [ARGS]\n--help for this, --agent-help for the same, for an agent\n--age and --who for which build this is, and who made it\n"
+out "demo: a tool for testing dispatch\n\n  tidy     -t   takes away what is old\n  look     -l   looks\n  plain    -p   takes no flags\n  boom          fails\n\nfor every verb:\n  --quiet, -q          says less\n  --roots, -r VALUE    where the roots are\n\ndemo VERB [ARGS], or demo --VERB [ARGS]\n--help for this, --agent-help for the same, for an agent\n--age and --who for which build this is, and who made it\n--output-mode human|agent|assistive or --assistive-output for presentation\n"
 errs ""
 
 args "help" "look"
@@ -824,9 +824,9 @@ out "demo look [ARGS]: looks\nthe same as demo --look or demo -l\n  --from, -F V
 errs ""
 
 args "help" "nonsuch"
-code 0
-out "demo: a tool for testing dispatch\n\n  tidy     -t   takes away what is old\n  look     -l   looks\n  plain    -p   takes no flags\n  boom          fails\n\nfor every verb:\n  --quiet, -q          says less\n  --roots, -r VALUE    where the roots are\n\ndemo VERB [ARGS], or demo --VERB [ARGS]\n--help for this, --agent-help for the same, for an agent\n--age and --who for which build this is, and who made it\n"
-errs ""
+code 2
+out ""
+errs "demo: unknown help topic \"nonsuch\"\n"
 
 args "look" "--help"
 code 0
@@ -855,17 +855,17 @@ errs ""
 
 args "--help" "look"
 code 0
-out "demo: a tool for testing dispatch\n\n  tidy     -t   takes away what is old\n  look     -l   looks\n  plain    -p   takes no flags\n  boom          fails\n\nfor every verb:\n  --quiet, -q          says less\n  --roots, -r VALUE    where the roots are\n\ndemo VERB [ARGS], or demo --VERB [ARGS]\n--help for this, --agent-help for the same, for an agent\n--age and --who for which build this is, and who made it\n"
+out "demo: a tool for testing dispatch\n\n  tidy     -t   takes away what is old\n  look     -l   looks\n  plain    -p   takes no flags\n  boom          fails\n\nfor every verb:\n  --quiet, -q          says less\n  --roots, -r VALUE    where the roots are\n\ndemo VERB [ARGS], or demo --VERB [ARGS]\n--help for this, --agent-help for the same, for an agent\n--age and --who for which build this is, and who made it\n--output-mode human|agent|assistive or --assistive-output for presentation\n"
 errs ""
 
 args "-h" "look"
 code 0
-out "demo: a tool for testing dispatch\n\n  tidy     -t   takes away what is old\n  look     -l   looks\n  plain    -p   takes no flags\n  boom          fails\n\nfor every verb:\n  --quiet, -q          says less\n  --roots, -r VALUE    where the roots are\n\ndemo VERB [ARGS], or demo --VERB [ARGS]\n--help for this, --agent-help for the same, for an agent\n--age and --who for which build this is, and who made it\n"
+out "demo: a tool for testing dispatch\n\n  tidy     -t   takes away what is old\n  look     -l   looks\n  plain    -p   takes no flags\n  boom          fails\n\nfor every verb:\n  --quiet, -q          says less\n  --roots, -r VALUE    where the roots are\n\ndemo VERB [ARGS], or demo --VERB [ARGS]\n--help for this, --agent-help for the same, for an agent\n--age and --who for which build this is, and who made it\n--output-mode human|agent|assistive or --assistive-output for presentation\n"
 errs ""
 
 args "-q" "--help" "look"
 code 0
-out "demo: a tool for testing dispatch\n\n  tidy     -t   takes away what is old\n  look     -l   looks\n  plain    -p   takes no flags\n  boom          fails\n\nfor every verb:\n  --quiet, -q          says less\n  --roots, -r VALUE    where the roots are\n\ndemo VERB [ARGS], or demo --VERB [ARGS]\n--help for this, --agent-help for the same, for an agent\n--age and --who for which build this is, and who made it\n"
+out "demo: a tool for testing dispatch\n\n  tidy     -t   takes away what is old\n  look     -l   looks\n  plain    -p   takes no flags\n  boom          fails\n\nfor every verb:\n  --quiet, -q          says less\n  --roots, -r VALUE    where the roots are\n\ndemo VERB [ARGS], or demo --VERB [ARGS]\n--help for this, --agent-help for the same, for an agent\n--age and --who for which build this is, and who made it\n--output-mode human|agent|assistive or --assistive-output for presentation\n"
 errs ""
 
 args "tidy" "--help"
@@ -875,7 +875,7 @@ errs ""
 
 args "--agent-help"
 code 0
-out "tool demo: a tool for testing dispatch\nflag --quiet, -q: says less\nflag --roots, -r VALUE: where the roots are\nverb tidy -t: takes away what is old\nfacts tidy: writes its state directory; may delete what is there; stays on this machine; needs no one; light on the machine\nflag tidy --force, -f: does not ask\nflag tidy --dry-run: asks the verb to say what it would do, and do none of it\nverb look -l: looks\nfacts look: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nflag look --from, -F VALUE: where from\nverb plain -p: takes no flags\nfacts plain: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb boom: fails\nfacts boom: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb age: which commit this is, and how long ago it was made\nfacts age: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb who: who built this, and the sessions behind it\nfacts who: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\ncall demo VERB [ARGS] or demo --VERB [ARGS]; exit 0 ran, 1 the verb failed, 2 nothing ran\n"
+out "tool demo: a tool for testing dispatch\nflag --quiet, -q: says less\nflag --roots, -r VALUE: where the roots are\nflag --output-mode VALUE: select human, agent or assistive presentation\nflag --assistive-output: use linear assistive output\nverb tidy -t: takes away what is old\nfacts tidy: writes its state directory; may delete what is there; stays on this machine; needs no one; light on the machine\nflag tidy --force, -f: does not ask\nflag tidy --dry-run: asks the verb to say what it would do, and do none of it\nverb look -l: looks\nfacts look: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nflag look --from, -F VALUE: where from\nverb plain -p: takes no flags\nfacts plain: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb boom: fails\nfacts boom: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb age: which commit this is, and how long ago it was made\nfacts age: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb who: who built this, and the sessions behind it\nfacts who: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\ncall demo VERB [ARGS] or demo --VERB [ARGS]; exit 0 ran, 1 the verb failed, 2 nothing ran\n"
 errs ""
 
 args "--agent-help" "look"
@@ -915,7 +915,7 @@ errs ""
 
 args "--who" "-q"
 code 0
-out "demo is not signed\ndemo was built by go rather than by game: no builder and no sessions in it\nno signer is set: no key is vouched for; add a signer line to /pzm-tests-have-no-home/.config/pzm/config\n"
+out "demo signature was not checked\ndemo was built by go rather than by game: no builder and no sessions in it\nno signer is set: no key is vouched for; add a signer line to /pzm-tests-have-no-home/.config/pzm/config\n"
 errs ""
 
 args "-q" "--age"
@@ -930,22 +930,22 @@ errs ""
 
 args "-qr" "x" "--agent-help"
 code 0
-out "tool demo: a tool for testing dispatch\nflag --quiet, -q: says less\nflag --roots, -r VALUE: where the roots are\nverb tidy -t: takes away what is old\nfacts tidy: writes its state directory; may delete what is there; stays on this machine; needs no one; light on the machine\nflag tidy --force, -f: does not ask\nflag tidy --dry-run: asks the verb to say what it would do, and do none of it\nverb look -l: looks\nfacts look: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nflag look --from, -F VALUE: where from\nverb plain -p: takes no flags\nfacts plain: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb boom: fails\nfacts boom: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb age: which commit this is, and how long ago it was made\nfacts age: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb who: who built this, and the sessions behind it\nfacts who: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\ncall demo VERB [ARGS] or demo --VERB [ARGS]; exit 0 ran, 1 the verb failed, 2 nothing ran\n"
+out "tool demo: a tool for testing dispatch\nflag --quiet, -q: says less\nflag --roots, -r VALUE: where the roots are\nflag --output-mode VALUE: select human, agent or assistive presentation\nflag --assistive-output: use linear assistive output\nverb tidy -t: takes away what is old\nfacts tidy: writes its state directory; may delete what is there; stays on this machine; needs no one; light on the machine\nflag tidy --force, -f: does not ask\nflag tidy --dry-run: asks the verb to say what it would do, and do none of it\nverb look -l: looks\nfacts look: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nflag look --from, -F VALUE: where from\nverb plain -p: takes no flags\nfacts plain: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb boom: fails\nfacts boom: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb age: which commit this is, and how long ago it was made\nfacts age: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb who: who built this, and the sessions behind it\nfacts who: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\ncall demo VERB [ARGS] or demo --VERB [ARGS]; exit 0 ran, 1 the verb failed, 2 nothing ran\n"
 errs ""
 
 args "-q" "--agent-help"
 code 0
-out "tool demo: a tool for testing dispatch\nflag --quiet, -q: says less\nflag --roots, -r VALUE: where the roots are\nverb tidy -t: takes away what is old\nfacts tidy: writes its state directory; may delete what is there; stays on this machine; needs no one; light on the machine\nflag tidy --force, -f: does not ask\nflag tidy --dry-run: asks the verb to say what it would do, and do none of it\nverb look -l: looks\nfacts look: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nflag look --from, -F VALUE: where from\nverb plain -p: takes no flags\nfacts plain: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb boom: fails\nfacts boom: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb age: which commit this is, and how long ago it was made\nfacts age: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb who: who built this, and the sessions behind it\nfacts who: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\ncall demo VERB [ARGS] or demo --VERB [ARGS]; exit 0 ran, 1 the verb failed, 2 nothing ran\n"
+out "tool demo: a tool for testing dispatch\nflag --quiet, -q: says less\nflag --roots, -r VALUE: where the roots are\nflag --output-mode VALUE: select human, agent or assistive presentation\nflag --assistive-output: use linear assistive output\nverb tidy -t: takes away what is old\nfacts tidy: writes its state directory; may delete what is there; stays on this machine; needs no one; light on the machine\nflag tidy --force, -f: does not ask\nflag tidy --dry-run: asks the verb to say what it would do, and do none of it\nverb look -l: looks\nfacts look: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nflag look --from, -F VALUE: where from\nverb plain -p: takes no flags\nfacts plain: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb boom: fails\nfacts boom: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb age: which commit this is, and how long ago it was made\nfacts age: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb who: who built this, and the sessions behind it\nfacts who: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\ncall demo VERB [ARGS] or demo --VERB [ARGS]; exit 0 ran, 1 the verb failed, 2 nothing ran\n"
 errs ""
 
 args "-r" "x" "--agent-help"
 code 0
-out "tool demo: a tool for testing dispatch\nflag --quiet, -q: says less\nflag --roots, -r VALUE: where the roots are\nverb tidy -t: takes away what is old\nfacts tidy: writes its state directory; may delete what is there; stays on this machine; needs no one; light on the machine\nflag tidy --force, -f: does not ask\nflag tidy --dry-run: asks the verb to say what it would do, and do none of it\nverb look -l: looks\nfacts look: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nflag look --from, -F VALUE: where from\nverb plain -p: takes no flags\nfacts plain: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb boom: fails\nfacts boom: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb age: which commit this is, and how long ago it was made\nfacts age: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb who: who built this, and the sessions behind it\nfacts who: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\ncall demo VERB [ARGS] or demo --VERB [ARGS]; exit 0 ran, 1 the verb failed, 2 nothing ran\n"
+out "tool demo: a tool for testing dispatch\nflag --quiet, -q: says less\nflag --roots, -r VALUE: where the roots are\nflag --output-mode VALUE: select human, agent or assistive presentation\nflag --assistive-output: use linear assistive output\nverb tidy -t: takes away what is old\nfacts tidy: writes its state directory; may delete what is there; stays on this machine; needs no one; light on the machine\nflag tidy --force, -f: does not ask\nflag tidy --dry-run: asks the verb to say what it would do, and do none of it\nverb look -l: looks\nfacts look: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nflag look --from, -F VALUE: where from\nverb plain -p: takes no flags\nfacts plain: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb boom: fails\nfacts boom: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb age: which commit this is, and how long ago it was made\nfacts age: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb who: who built this, and the sessions behind it\nfacts who: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\ncall demo VERB [ARGS] or demo --VERB [ARGS]; exit 0 ran, 1 the verb failed, 2 nothing ran\n"
 errs ""
 
 args "--agent-help" "-q"
 code 0
-out "tool demo: a tool for testing dispatch\nflag --quiet, -q: says less\nflag --roots, -r VALUE: where the roots are\nverb tidy -t: takes away what is old\nfacts tidy: writes its state directory; may delete what is there; stays on this machine; needs no one; light on the machine\nflag tidy --force, -f: does not ask\nflag tidy --dry-run: asks the verb to say what it would do, and do none of it\nverb look -l: looks\nfacts look: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nflag look --from, -F VALUE: where from\nverb plain -p: takes no flags\nfacts plain: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb boom: fails\nfacts boom: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb age: which commit this is, and how long ago it was made\nfacts age: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb who: who built this, and the sessions behind it\nfacts who: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\ncall demo VERB [ARGS] or demo --VERB [ARGS]; exit 0 ran, 1 the verb failed, 2 nothing ran\n"
+out "tool demo: a tool for testing dispatch\nflag --quiet, -q: says less\nflag --roots, -r VALUE: where the roots are\nflag --output-mode VALUE: select human, agent or assistive presentation\nflag --assistive-output: use linear assistive output\nverb tidy -t: takes away what is old\nfacts tidy: writes its state directory; may delete what is there; stays on this machine; needs no one; light on the machine\nflag tidy --force, -f: does not ask\nflag tidy --dry-run: asks the verb to say what it would do, and do none of it\nverb look -l: looks\nfacts look: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nflag look --from, -F VALUE: where from\nverb plain -p: takes no flags\nfacts plain: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb boom: fails\nfacts boom: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb age: which commit this is, and how long ago it was made\nfacts age: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\nverb who: who built this, and the sessions behind it\nfacts who: writes nothing; leaves what is there; stays on this machine; needs no one; light on the machine\ncall demo VERB [ARGS] or demo --VERB [ARGS]; exit 0 ran, 1 the verb failed, 2 nothing ran\n"
 errs ""
 
 args "-q" "--age" "-q"
@@ -1030,7 +1030,7 @@ errs ""
 
 args "help" "help"
 code 0
-out "demo: a tool for testing dispatch\n\n  tidy     -t   takes away what is old\n  look     -l   looks\n  plain    -p   takes no flags\n  boom          fails\n\nfor every verb:\n  --quiet, -q          says less\n  --roots, -r VALUE    where the roots are\n\ndemo VERB [ARGS], or demo --VERB [ARGS]\n--help for this, --agent-help for the same, for an agent\n--age and --who for which build this is, and who made it\n"
+out "demo: a tool for testing dispatch\n\n  tidy     -t   takes away what is old\n  look     -l   looks\n  plain    -p   takes no flags\n  boom          fails\n\nfor every verb:\n  --quiet, -q          says less\n  --roots, -r VALUE    where the roots are\n\ndemo VERB [ARGS], or demo --VERB [ARGS]\n--help for this, --agent-help for the same, for an agent\n--age and --who for which build this is, and who made it\n--output-mode human|agent|assistive or --assistive-output for presentation\n"
 errs ""
 
 args "-t" "--help"

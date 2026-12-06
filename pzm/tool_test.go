@@ -3,17 +3,14 @@ package pzm_test
 import (
 	"bytes"
 	"errors"
-	"go/ast"
-	"go/parser"
-	"go/printer"
-	"go/token"
+	"go/types"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/janearc/puzzlemouth/pzm"
 	"github.com/janearc/puzzlemouth/verb"
+	"golang.org/x/tools/go/packages"
 )
 
 // readsOnly are the facts of a verb that only reads, as most of the
@@ -26,8 +23,9 @@ type ran struct{ said []string }
 
 // fooBar is the run of foo-bar: it says its arguments.
 func (seen *ran) fooBar(call pzm.Call) error {
-	seen.said = append(seen.said, "foo-bar "+strings.Join(call.Args(), " "))
-	_, err := call.Out().Write([]byte("foo " + strings.Join(call.Args(), " ")))
+	words := strings.Join(call.Args(), " ")
+	seen.said = append(seen.said, "foo-bar "+words)
+	_, err := call.Out().Write([]byte("foo " + words))
 	return err
 }
 
@@ -38,7 +36,7 @@ func built() (*pzm.Tool, *ran) {
 	tool.Verb("foo-bar", 'f', "foos the bar", "# foo-bar", "ExampleFooBar", readsOnly,
 		seen.fooBar)
 	tool.Verb("baz", 'b', "fails, always", "# baz", "ExampleBaz", readsOnly,
-		func(pzm.Call) error { return errors.New("boom") })
+		failVerb)
 	return tool, seen
 }
 
@@ -110,7 +108,7 @@ func TestABadDeclarationNeverRuns(t *testing.T) {
 // they claim, so the docs cannot drift. Nothing in pzm
 // called verb.Check.
 func TestExamplesAreHeld(t *testing.T) {
-	nothing := func(pzm.Call) error { return nil }
+	nothing := doNothing
 	held := pzm.New("demo", "a tool for testing pzm", "", "", "", "")
 	held.Verb("make", 'm', "makes a tool", "# make", "ExampleNew", readsOnly, nothing)
 	if err := held.Examples(os.DirFS(".")); err != nil {
@@ -143,7 +141,7 @@ func TestAVerbWithNothingToDoIsRefused(t *testing.T) {
 func TestShortHIsPzms(t *testing.T) {
 	tool, _ := built()
 	tool.Verb("hello", 'h', "says hello", "# hello", "ExampleHello", readsOnly,
-		func(pzm.Call) error { return nil })
+		doNothing)
 	code, _, errs := run(tool, "--help")
 	if code != exitRefused || !strings.Contains(errs, "-h is pzm's own") {
 		t.Errorf("code %d, errs %q", code, errs)
@@ -153,7 +151,7 @@ func TestShortHIsPzms(t *testing.T) {
 // Two verbs may not share a name or a short flag, and any number may go
 // without a short flag.
 func TestTwoVerbsCannotBeOne(t *testing.T) {
-	nothing := func(pzm.Call) error { return nil }
+	nothing := doNothing
 	for _, second := range []struct {
 		why   string
 		name  verb.Name
@@ -189,51 +187,82 @@ func TestHelpListsEveryVerb(t *testing.T) {
 
 // Nothing pzm exports names cobra or pflag, so a tool built on pzm cannot
 // reach through it to the parser underneath.
+var toolchainEnvironment = os.Environ()
+
 func TestNothingExportedNamesTheParserUnderneath(t *testing.T) {
-	places := token.NewFileSet()
-	names, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
+	pkgs, err := packages.Load(&packages.Config{Env: toolchainEnvironment, Mode: packages.NeedTypes | packages.NeedName}, ".")
+	if err != nil || len(pkgs) != one {
+		t.Fatalf("load pzm: %v", err)
 	}
-	for _, name := range names {
-		if strings.HasSuffix(name, "_test.go") {
+	pkg := pkgs[firstWord]
+	if len(pkg.Errors) > none {
+		t.Fatal(pkg.Errors)
+	}
+	inspect := exportedType{t: t}
+	for _, name := range pkg.Types.Scope().Names() {
+		obj := pkg.Types.Scope().Lookup(name)
+		if !obj.Exported() {
 			continue
 		}
-		raw, err := os.ReadFile(name)
-		if err != nil {
-			t.Fatal(err)
+		inspect.check(name, obj.Type())
+		typ, ok := obj.Type().(*types.Named)
+		if !ok {
+			continue
 		}
-		file, err := parser.ParseFile(places, name, raw, none)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, declared := range file.Decls {
-			if said := exported(places, declared); strings.Contains(said, "cobra") ||
-				strings.Contains(said, "pflag") {
-				t.Errorf("%s exports: %s", name, said)
+		for i := none; i < typ.NumMethods(); i++ {
+			method := typ.Method(i)
+			if method.Exported() {
+				inspect.check(name+"."+method.Name(), method.Type())
 			}
+		}
+		if st, ok := typ.Underlying().(*types.Struct); ok {
+			for i := none; i < st.NumFields(); i++ {
+				field := st.Field(i)
+				if field.Exported() {
+					inspect.check(name+"."+field.Name(), field.Type())
+				}
+			}
+		} else {
+			inspect.check(name, typ.Underlying())
 		}
 	}
 }
 
-// exported is how an exported declaration reads, without bodies, or
-// nothing when it is not exported.
-func exported(places *token.FileSet, declared ast.Decl) string {
-	var said bytes.Buffer
-	switch each := declared.(type) {
-	case *ast.FuncDecl:
-		if !each.Name.IsExported() {
-			return ""
-		}
-		each.Body = nil
-		printer.Fprint(&said, places, each)
-	case *ast.GenDecl:
-		for _, spec := range each.Specs {
-			if named, isType := spec.(*ast.TypeSpec); isType &&
-				named.Name.IsExported() {
-				printer.Fprint(&said, places, named)
-			}
-		}
+func failVerb(pzm.Call) error { return errors.New("boom") }
+
+// exportedType checks the packages referenced by a public declaration.
+type exportedType struct {
+	t    *testing.T
+	name string
+}
+
+// check renders the full type, visiting each package name in its signature.
+func (inspect exportedType) check(name string, typ types.Type) {
+	inspect.name = name
+	types.TypeString(types.Unalias(typ), inspect.qualify)
+}
+
+// qualify refuses parser-specific types on the public surface.
+func (inspect exportedType) qualify(pkg *types.Package) string {
+	path := pkg.Path()
+	switch path {
+	case "github.com/spf13/cobra", "github.com/spf13/pflag":
+		inspect.t.Errorf("%s exposes %s", inspect.name, path)
 	}
-	return said.String()
+	return path
+}
+
+// Failure attribution is per invocation. A parse error on the same declared
+// command must keep its refusal status even after the handler previously ran.
+func TestHandlerFailureDoesNotChangeTheNextRefusal(t *testing.T) {
+	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
+	tool.Declare(pzm.NewCommand("read", "read", "# read", "Example_read", readsOnly, failVerb))
+	var errs strings.Builder
+	if code := tool.RunWith([]string{"read"}, nil, nil, &errs); code != exitFailed || errs.String() != "sample read: boom\n" {
+		t.Fatal(code, errs.String())
+	}
+	errs.Reset()
+	if code := tool.RunWith([]string{"read", "--absent"}, nil, nil, &errs); code != exitRefused || errs.String() != "sample: unknown flag: --absent\n" {
+		t.Fatal(code, errs.String())
+	}
 }

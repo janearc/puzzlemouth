@@ -9,14 +9,12 @@ import (
 )
 
 const (
-	// oneWord is how many words a flag takes when its value is in the
-	// word, or it has none. It's defined.
+	// oneWord is defined by a flag with no separate value operand.
 	oneWord = 1
 	// twoWords is how many it takes when its value is the next word.
 	// It's defined.
 	twoWords = 2
-	// noWords is how many words a word leaves taken when it is left to
-	// the parser. It's defined.
+	// noWords is defined by leaving the current argument for the parser.
 	noWords = 0
 	// first is the place of the first word. It's defined.
 	first = 0
@@ -25,24 +23,11 @@ const (
 // some is whether a list has anything in it.
 func some[item any](list []item) bool { return len(list) > noWords }
 
-// verbFirst is args read and put in an order the parser cannot misread.
-// The verb comes first. Then come the tool's flags and the verb's flags.
-// The rest follows as given. Its error refuses the words before the verb.
-//
-// pzm reads every word before the verb itself. The parser never guesses
-// which word is the verb. Each word there is a flag or the verb. The flag
-// is the tool's or a verb's. It may also ask for a verb.
-//
-// Clusters are read letter by letter. Flags that take a value take the
-// rest of their word. With nothing left, they take the next word. The
-// verbs declare how each of their flags is taken, and must agree on it.
-//
-// Every verb flag given before the verb must belong to the verb that
-// runs. Help and -- are left to the parser with the words after them.
-// So are the words after the verb.
-//
-// With no words the result is an empty list. The parser reads the
-// process's own words when it is given nil. args itself is never changed.
+// verbFirst moves an explicit verb or verb selector ahead of its options.
+// It checks the ownership and arity of preceding options, including short
+// clusters. Help and an unconsumed -- pass through to the parser.
+// RunWith handles empty input. A successful result contains at least one
+// word and leaves the caller's argument slice unchanged.
 func (tool *Tool) verbFirst(args []string) ([]string, error) {
 	read := &reading{tool: tool, tools: []string{}, verbs: []string{}}
 	for at := first; at < len(args); {
@@ -53,7 +38,7 @@ func (tool *Tool) verbFirst(args []string) ([]string, error) {
 		case how == theParsers:
 			return read.leftOver(args[at:])
 		case how == theVerbsPlace:
-			return read.named(args[at], args[at+oneWord:])
+			return read.named(tool.bareName(args[at]), args[at+oneWord:])
 		}
 		at += taken
 		if read.asked != "" {
@@ -87,8 +72,7 @@ type reading struct {
 	asked string   // the verb asked for by its flag, if one was
 }
 
-// givenFlag is a verb's flag given before the verb: as it was typed, and
-// the verbs that declare it.
+// givenFlag holds a flag's name as typed and the verbs that own it.
 type givenFlag struct {
 	typed  string
 	owners []string
@@ -106,8 +90,7 @@ func (read *reading) marked() mark {
 		read.asked}
 }
 
-// undo puts the reading back as it was marked, since a word was left to
-// the parser whole.
+// undo restores the mark before handing an entire shorthand cluster to the parser.
 func (read *reading) undo(was mark) {
 	read.tools = read.tools[:was.tools]
 	read.verbs = read.verbs[:was.verbs]
@@ -115,8 +98,7 @@ func (read *reading) undo(was mark) {
 	read.asked = was.asked
 }
 
-// word reads the word at place in args. Its int is how many words it
-// took, counting itself.
+// word reads args[place] and reports how many words it consumed.
 func (read *reading) word(args []string, place int) (int, how, error) {
 	word := args[place]
 	next, hasNext := wordAt(args, place+oneWord)
@@ -134,6 +116,10 @@ func (read *reading) word(args []string, place int) (int, how, error) {
 	if !short {
 		return noWords, theVerbsPlace, nil
 	}
+	base, _, _ := strings.Cut(letters, "=")
+	if read.tool.plan.legacy[base] {
+		return read.long(word, next, hasNext)
+	}
 	return read.short(letters, next, hasNext)
 }
 
@@ -150,6 +136,9 @@ func (read *reading) long(word, next string, hasNext bool) (int, how,
 	error) {
 	name, _, hasValue := strings.Cut(word, "=")
 	flag := read.tool.meaning(name)
+	if flag.long != "" {
+		word = flag.long + strings.TrimPrefix(word, name)
+	}
 	switch {
 	case flag.err != nil:
 		return refusal(flag.err)
@@ -161,6 +150,9 @@ func (read *reading) long(word, next string, hasNext bool) (int, how,
 		return oneWord, aFlag, read.ask(flag.verb)
 	case !flag.takes || hasValue:
 		read.keep(flag, name, word)
+		return oneWord, aFlag, nil
+	case flag.optional && !read.optionalNext(next, hasNext):
+		read.keep(flag, name, word+"=")
 		return oneWord, aFlag, nil
 	case hasNext:
 		read.keep(flag, name, word+"="+next)
@@ -181,7 +173,8 @@ func (read *reading) short(letters, next string, hasNext bool) (int, how,
 	was := read.marked()
 	for at, letter := range letters {
 		name := "-" + string(letter)
-		rest := letters[at+utf8.RuneLen(letter):]
+		_, size := utf8.DecodeRuneInString(letters[at:])
+		rest := letters[at+size:]
 		flag := read.tool.meaning(name)
 		switch {
 		case flag.err != nil:
@@ -201,6 +194,9 @@ func (read *reading) short(letters, next string, hasNext bool) (int, how,
 			return oneWord, aFlag, nil
 		case !flag.takes:
 			read.keep(flag, name, flag.long)
+		case flag.optional && rest == "" && !read.optionalNext(next, hasNext):
+			read.keep(flag, name, flag.long+"=")
+			return oneWord, aFlag, nil
 		case rest != "":
 			read.keep(flag, name, flag.long+"="+
 				strings.TrimPrefix(rest, "="))
@@ -218,8 +214,7 @@ func (read *reading) short(letters, next string, hasNext bool) (int, how,
 	return oneWord, aFlag, nil
 }
 
-// refusal is the result of a word that cannot be read. The word counts as
-// taken. The reading never stalls on it, whatever its error is.
+// refusal consumes the invalid word and returns its diagnostic.
 func refusal(err error) (int, how, error) { return oneWord, aFlag, err }
 
 // unknown is the refusal of a short flag nothing declares. It says the
@@ -248,9 +243,8 @@ func (read *reading) keep(flag meaning, typed, spelled string) {
 	read.given = append(read.given, givenFlag{typed, flag.owners})
 }
 
-// named is the arguments when the verb is name and rest follows it.
-// Name may be no verb of the tool's. Then it goes to the parser as it is.
-// The parser refuses it or answers it as help.
+// named validates options against their selected verb and assembles the parser's
+// arguments. The parser diagnoses unknown command names and handles help.
 func (read *reading) named(name string, rest []string) ([]string, error) {
 	declared := read.tool.isVerb(name)
 	switch {
@@ -259,7 +253,7 @@ func (read *reading) named(name string, rest []string) ([]string, error) {
 			"verb: a verb's flags come after it",
 			read.given[first].typed, name)
 	case !declared:
-		return joined([]string{name}, read.tools, read.aside, rest), nil
+		return slices.Concat([]string{name}, read.tools, read.aside, rest), nil
 	}
 	for _, each := range read.given {
 		if !slices.Contains(each.owners, name) {
@@ -267,14 +261,11 @@ func (read *reading) named(name string, rest []string) ([]string, error) {
 				ownedBy(each.owners), name)
 		}
 	}
-	return joined([]string{name}, read.tools, read.verbs, read.aside,
-		rest), nil
-}
-
-// joined is the lists one after another. It is never nil. The parser
-// reads the process's own words when it is given nil.
-func joined(lists ...[]string) []string {
-	return append([]string{}, slices.Concat(lists...)...)
+	if read.tool.plan.hasCompatibility {
+		positions := read.tool.arguments[name]
+		rest = canonicalOptions(rest, read.tool.optionTable(name), len(positions) > none && positions[len(positions)-one].text)
+	}
+	return slices.Concat([]string{name}, read.tools, read.verbs, read.aside, rest), nil
 }
 
 // ownedBy is the verbs that declare a flag, as a flag's refusal says it.
@@ -282,9 +273,8 @@ func ownedBy(owners []string) string {
 	return strings.Join(owners, "'s and ") + "'s"
 }
 
-// leftOver is the arguments when no verb is named before rest. The parser
-// is left to read rest. Any verb flag with no verb after it is refused.
-// The refusal says what does come after it, when something does.
+// leftOver passes the remaining words to the parser. Verb-specific options
+// require a verb, even if they appear before help or the delimiter.
 func (read *reading) leftOver(rest []string) ([]string, error) {
 	switch {
 	case some(read.given) && some(rest):
@@ -295,5 +285,18 @@ func (read *reading) leftOver(rest []string) ([]string, error) {
 		return nil, fmt.Errorf("%s is a flag of a verb, and no verb "+
 			"comes after it", read.given[first].typed)
 	}
-	return joined(read.tools, read.aside, rest), nil
+	return slices.Concat(read.tools, read.aside, rest), nil
+}
+
+// optionalNext accepts a separate option value only if the next word cannot select a flag or verb.
+func (read *reading) optionalNext(next string, exists bool) bool {
+	return exists && !strings.HasPrefix(next, "-") && !read.tool.isVerb(next) && read.tool.aliases[next] == ""
+}
+
+// bareName resolves a declared bare alias before command lookup.
+func (tool *Tool) bareName(word string) string {
+	if target, ok := tool.aliases[word]; ok {
+		return target
+	}
+	return word
 }

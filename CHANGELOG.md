@@ -1,5 +1,16 @@
 # changelog
 
+## v0.1.5
+
+- Read the [RC migration guide](doc/migrating-rc-v0.1.5.md) for changes to the Go API.
+- Declare bare aliases, optional flag values, legacy long flags, positional
+  arguments and typed tool settings. Both agent-help spellings use one page.
+- Cache declaration validation and help, and build only the selected dispatch
+  path. Isolate mutable defaults and invocation state.
+- Verify real CPU consumption and idler participation for every heavy verb.
+- Add structured and assistive output, source-backed terminal manuals, service
+  lifecycle and control commands, strict mock checks and a WASI unit runner.
+
 ## v0.1.4
 
 added:

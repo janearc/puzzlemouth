@@ -180,3 +180,52 @@ func checkManyCalls(t *rapid.T) {
 			clashing(drawn), code, refused, errs)
 	}
 }
+
+// The diagnostic names the earliest conflicting declaration. A reused long
+// and short selector may belong to two different previously declared verbs.
+func TestConflictingSelectorsNameTheEarliestOwner(t *testing.T) {
+	for _, tc := range []struct {
+		name  verb.Name
+		short verb.Short
+		owner string
+	}{
+		{"read", 'w', "read"}, {"write", 'r', "read"}, {"write", 'x', "write"}, {"other", 'w', "write"}, {"write", 'w', "write"},
+	} {
+		tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
+		read := pzm.NewCommand("read", "read", "# read", "Example_read", readsOnly, doNothing)
+		write := pzm.NewCommand("write", "write", "# write", "Example_write", readsOnly, doNothing)
+		tool.Declare(read.WithShort('r'))
+		tool.Declare(write.WithShort('w'))
+		conflict := pzm.NewCommand(tc.name, "other", "# other", "Example_other", readsOnly, unexpectedDispatch)
+		tool.Declare(conflict.WithShort(tc.short))
+		if got := tool.Check(); got == nil || got.Error() != "verb "+string(tc.name)+": its name or short flag is "+tc.owner+"'s" {
+			t.Fatal(tc, got)
+		}
+	}
+}
+
+// Multiple orphan flags each report how to construct one. Their empty
+// selectors must not create an additional, misleading name collision.
+func TestInvalidFlagsDoNotCollideOnTheEmptySelector(t *testing.T) {
+	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
+	tool.Flags(pzm.Flag{}, pzm.Flag{})
+	why := "a flag not made by pzm.Switch, pzm.Value, pzm.OptionalValue or pzm.List"
+	if err := tool.Check(); err == nil || err.Error() != "tool sample: "+why+"\n"+why {
+		t.Fatal(err)
+	}
+}
+
+// A rejected declaration batch contributes no new options, while earlier
+// successful declarations still own both their long and short spellings.
+func TestRejectedFlagBatchesPreserveOnlyPriorSelectors(t *testing.T) {
+	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
+	quiet := pzm.Switch("quiet", 'q', "say less")
+	fresh := pzm.Switch("fresh", 'f', "use new data")
+	tool.Flags(quiet)
+	tool.Flags(fresh, pzm.Switch("quiet", 'x', "less"))
+	tool.Flags(fresh, pzm.Switch("other", 'q', "other"))
+	want := "tool sample: flag --quiet: its name or short flag is --quiet's\ntool sample: flag --other: its name or short flag is --quiet's"
+	if err := tool.Check(); err == nil || err.Error() != want {
+		t.Fatal(err)
+	}
+}

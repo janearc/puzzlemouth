@@ -7,9 +7,10 @@ those decisions.
 
 ## every tool parsed its flags its own way
 
-every verb declares its flags and pzm reads them. each flag is a switch, a value
-or a list. it is long or short, and it mixes with words in any order. no tool
-parses a flag by hand. `doc/flags.md` has the rules.
+Each verb declares its flags. Pzm supports switches, required values, optional
+values and comma-separated lists. A standalone `--` ends flag processing.
+For a command with a text argument, put flags before the first positional word.
+See [flag declarations and examples](flags.md).
 
 ## which build is this, and who made it?
 
@@ -62,6 +63,7 @@ which says why.
     tool.Flags     the tool's own flags, which every verb answers to
     pzm.Switch     a flag that is on when given: --loud
     pzm.Value      a flag that takes one value: --name ada
+    pzm.OptionalValue  a flag whose value can be omitted: --again
     pzm.List       a flag that takes a list, split on commas: --to ada,bo
     call.Args      the words after the verb, its flags taken out
     call.On        a switch; Value, List and Given read the others
@@ -70,5 +72,5 @@ which says why.
     tool.Run       runs the verb asked for; RunWith hands it its input
                    exit 0 is the verb ran, 1 it failed, 2 nothing ran
     tool.Check     everything declared wrong, for the tool's tests
-    tool.Examples  Check, and every verb's example held to its output
-    config.Read    settings in game's format, every one declared
+    tool.Examples  checks example declarations and measures each heavy workload
+    schema.Read    settings in game's format, using config.NewSchema[T]()

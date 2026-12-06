@@ -17,10 +17,10 @@ var errNotAColour = errors.New("not a colour")
 type colour struct{ name string }
 
 func (each *colour) SetLine(line config.Line) error {
-	if line.Words[0] != "red" {
+	if line.Words()[onlyWord] != "red" {
 		return errNotAColour
 	}
-	each.name = line.Words[0]
+	each.name = line.Words()[onlyWord]
 	return nil
 }
 
@@ -59,10 +59,12 @@ func TestADeclarationRefusalIsKept(test *testing.T) {
 	}
 	_, err := config.NewSchema[badRange]()
 	var joined interface{ Unwrap() []error }
-	if !errors.As(err, &joined) || len(joined.Unwrap()) != 1 {
+	const soleRefusal = 1 // Defined by the one invalid field.
+	if !errors.As(err, &joined) || len(joined.Unwrap()) != soleRefusal {
 		test.Fatalf("declaration: %v", err)
 	}
-	refusal := joined.Unwrap()[0]
+	const invalidPaintField = 0 // Defined by the order of fields in badRange.
+	refusal := joined.Unwrap()[invalidPaintField]
 	inner := errors.Unwrap(refusal)
 	want := `"two" is not a range of words: N, N-M or N+`
 	if inner == nil || inner.Error() != want ||

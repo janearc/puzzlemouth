@@ -5,9 +5,7 @@ import (
 	"strings"
 )
 
-// Facts are what a verb does to the machine it runs on. They are typed
-// so that every tool tells a person and an agent the same things the
-// same way. NewFacts makes them.
+// Facts describe what a verb does to the machine. NewFacts makes them.
 type Facts struct {
 	writes   Writes
 	existing Existing
@@ -46,11 +44,10 @@ type Existing int
 
 // What a verb may do to what is already there.
 const (
-	// The values start above zero so the zero value is not a statement.
-	// It's defined.
-	LeavesAlone Existing = iota + 1 // adds, if anything
-	Changes                         // may change it
-	Deletes                         // may delete it
+	_           Existing = iota // Zero represents an unstated fact.
+	LeavesAlone                 // adds, if anything
+	Changes                     // may change it
+	Deletes                     // may delete it
 )
 
 // Reach is whether a verb reaches outside the machine.
@@ -58,10 +55,9 @@ type Reach int
 
 // Where a verb reaches.
 const (
-	// The values start above zero so the zero value is not a statement.
-	// It's defined.
-	ThisMachine Reach = iota + 1 // stays on it
-	Outside                      // reaches outside it
+	_           Reach = iota // Zero represents an unstated fact.
+	ThisMachine              // stays on it
+	Outside                  // reaches outside it
 )
 
 // Person is whether a verb needs a person while it runs.
@@ -69,12 +65,11 @@ type Person int
 
 // What a verb needs of a person.
 const (
-	// The values start above zero so the zero value is not a statement.
-	// It's defined.
-	NoOne        Person = iota + 1 // runs alone
-	Prompt                         // asks a question
-	Passphrase                     // asks for a passphrase
-	Confirmation                   // asks to go ahead
+	_            Person = iota // Zero represents an unstated fact.
+	NoOne                      // runs alone
+	Prompt                     // asks a question
+	Passphrase                 // asks for a passphrase
+	Confirmation               // asks to go ahead
 )
 
 // Load is how hard a verb can work the machine.
@@ -82,11 +77,10 @@ type Load int
 
 // How hard a verb works the machine.
 const (
-	// The values start above zero so the zero value is not a statement.
-	// It's defined.
-	Light   Load = iota + 1 // never holds a core
-	FullCPU                 // can hold a cpu at full load
-	FullGPU                 // can hold the gpu at full load
+	_       Load = iota // Zero represents an unstated fact.
+	Light               // never holds a core
+	FullCPU             // can hold a cpu at full load
+	FullGPU             // can hold the gpu at full load
 )
 
 // said are the words for each stated fact, in the order they are given.
@@ -114,6 +108,12 @@ var said = struct {
 // that does --dry-run.
 func (facts Facts) WritesAnything() bool {
 	return facts.writes != WritesNothing
+}
+
+// Heavy is whether the verb can hold a cpu or the gpu at full load. pzm
+// gives every verb that can --share.
+func (facts Facts) Heavy() bool {
+	return facts.load != Light
 }
 
 // String is the facts in words, each part after a semicolon.

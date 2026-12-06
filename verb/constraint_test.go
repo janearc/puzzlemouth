@@ -8,7 +8,7 @@ import (
 	"github.com/janearc/puzzlemouth/verb"
 )
 
-// Check and Shown say a bad build constraint as the file's own error,
+// Check and ExampleSources say a bad build constraint as the file's own error,
 // led by its name. They do not say the file is left out of go test.
 func TestABadConstraintIsSaidAsBadNotAsLeftOut(t *testing.T) {
 	tests := fstest.MapFS{"bad_test.go": constrained("&& ||")}
@@ -17,10 +17,10 @@ func TestABadConstraintIsSaidAsBadNotAsLeftOut(t *testing.T) {
 		strings.Contains(err.Error(), "leaves out") {
 		t.Errorf("Check said %v", err)
 	}
-	_, err = verb.Shown(tests, declared(t))
+	_, err = verb.ExampleSources(tests)
 	if err == nil || !strings.HasPrefix(err.Error(), "bad_test.go: ") ||
 		strings.Contains(err.Error(), "leaves out") {
-		t.Errorf("Shown said %v", err)
+		t.Errorf("ExampleSources said %v", err)
 	}
 }
 

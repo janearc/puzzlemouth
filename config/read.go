@@ -4,21 +4,19 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/janearc/puzzlemouth/internal/defaults"
 )
 
 // divider is what comes between a key's words and its tail.
 const divider = " :: "
 
-// noKey is why a line is refused when nothing it can read as a key comes
-// before its divider. Spaces of another kind can do that.
+// noKey is why a line is refused when no key comes before its divider.
 const noKey = `there is no key before the "::"`
 
-// reading is one file being read into a copy of the value. It keeps the
-// file's name and what the file may set, every line refused so far, and,
-// while a block is open, that block.
+// reading tracks the destination, current block and diagnostics for one file.
 type reading struct {
 	name    string
 	value   reflect.Value
@@ -29,8 +27,7 @@ type reading struct {
 	open    *opened
 }
 
-// opened is a block being read: the element its lines fill, the keys
-// they may set.
+// opened holds the element and keys of the block currently being read.
 type opened struct {
 	name    string
 	element reflect.Value
@@ -39,24 +36,13 @@ type opened struct {
 	cleared map[int]bool
 }
 
-// Read fills into from raw, a file named name in its errors. It refuses
-// the whole file, with every bad line reported together as
-// "name:line: key: why", or fills nothing: into is untouched on an error.
+// Read applies raw configuration to into and reports invalid lines together.
+// Diagnostics identify the file, line and key. On error, into keeps its original values.
 //
-// Defaults are whatever into held before. A key the file does not set
-// leaves its field as it was. A slice key the file does set replaces the
-// field's slice with the file's lines, in file order.
-//
-// The lines it refuses are:
-//
-//   - a key that is not a setting here
-//   - the wrong number of words for the range
-//   - a second line for a scalar key
-//   - an int that is not a whole number
-//   - a tail where the key takes none, or none where it takes one
-//   - an indented line under no block (any indent of spaces, tabs or both
-//     belongs to the block above it)
-//   - an error from a LineSetter
+// Omitted keys retain their defaults. A supplied slice key replaces its default
+// with entries in file order. A block accepts tabs, spaces or both for indentation.
+// Unknown keys, invalid counts, repeated scalar keys, type mismatches, misplaced
+// tails, orphaned indentation and LineSetter errors all cause the read to fail.
 func (schema Schema[File]) Read(name string, raw []byte, into *File) error {
 	if into == nil {
 		return fmt.Errorf("%s: there is nowhere to read the file into",
@@ -76,8 +62,7 @@ func (schema Schema[File]) Read(name string, raw []byte, into *File) error {
 	return nil
 }
 
-// line reads one line: a comment or a blank, a key, or a key inside the
-// block above it.
+// line skips comments and blanks, then dispatches keys according to their indentation.
 func (file *reading) line(at int, text string) {
 	trimmed := strings.TrimLeft(text, " \t")
 	if strings.TrimSpace(trimmed) == "" || strings.HasPrefix(trimmed, "#") {
@@ -95,21 +80,17 @@ func (file *reading) line(at int, text string) {
 	}
 }
 
-// firstWord is the key a line seems to have, to name it in a refusal.
-// The line is not blank, so it has a word.
+// firstWord is the first word of a line, for naming in a refusal.
 func firstWord(text string) string {
 	return strings.Fields(text)[first]
 }
 
-// refuse keeps why a line cannot be read, by the file's name, the line
-// and the key.
+// refuse records why a line cannot be read, by line and key.
 func (file *reading) refuse(at int, name, why string) {
 	file.refuseWith(at, name, errors.New(why))
 }
 
-// refuseWith is refuse for a line refused by an error, such as a
-// LineSetter's own: the error is wrapped, not written out, so the
-// caller's errors.Is and errors.As still reach it.
+// refuseWith adds file, line and key context while preserving the original error.
 func (file *reading) refuseWith(at int, name string, err error) {
 	named := ": "
 	if name != "" {
@@ -138,14 +119,12 @@ func (file *reading) top(at int, text string) {
 	file.begin(at, each, field, line)
 }
 
-// twice is why a second line of a key that is on one line at most is
-// refused.
+// twice explains why a scalar key cannot be repeated.
 const twice = "this key is on one line at most, and it is set again"
 
-// begin opens a block: a new element in its field, read from the
-// opening line.
+// begin starts a block from the opening line.
 func (file *reading) begin(at int, each key, field reflect.Value,
-	line Line) {
+	line parsedLine) {
 	if !file.cleared[each.field] {
 		field.SetZero()
 		file.cleared[each.field] = true
@@ -179,10 +158,9 @@ func (file *reading) inside(at int, text string) {
 	file.set(at, each, field, block.cleared, line)
 }
 
-// set reads a line into a field that is not a block. A slice field is
-// replaced by the file's lines at its first line.
+// set fills a field. The first line for a slice replaces its defaults.
 func (file *reading) set(at int, each key, field reflect.Value,
-	cleared map[int]bool, line Line) {
+	cleared map[int]bool, line parsedLine) {
 	var err error
 	if each.shape == many {
 		if !cleared[each.field] {
@@ -200,25 +178,39 @@ func (file *reading) set(at int, each key, field reflect.Value,
 	}
 }
 
+// parsedLine holds the tokens, tail and location used while filling a field.
+type parsedLine struct {
+	words []string
+	tail  string
+	at    int
+}
+
 // fill reads a line into a value of the kind.
-func fill(into reflect.Value, how kind, line Line) error {
+func fill(into reflect.Value, how kind, line parsedLine) error {
 	switch how {
 	case asSetter:
+		fresh, err := defaults.Copy(into.Interface())
+		if err != nil {
+			return err
+		}
+		into.Set(reflect.ValueOf(fresh))
 		setter := into.Addr().Interface().(LineSetter)
-		return setter.SetLine(line)
+		return setter.SetLine(Line{text: strings.Join(line.words, " "), tail: line.tail, at: line.at})
 	case asInt:
-		got, err := strconv.Atoi(line.Words[first])
+		got, err := strconv.Atoi(line.words[first])
 		if err != nil {
 			return fmt.Errorf("%q is not a whole number",
-				line.Words[first])
+				line.words[first])
 		}
 		into.SetInt(int64(got))
 	case asWords:
-		words := reflect.ValueOf(slices.Clone(line.Words))
-		typed := words.Convert(into.Type())
-		into.Set(typed)
+		words := reflect.MakeSlice(into.Type(), len(line.words), len(line.words))
+		for i, word := range line.words {
+			words.Index(i).SetString(word)
+		}
+		into.Set(words)
 	default:
-		into.SetString(strings.Join(line.Words, " "))
+		into.SetString(strings.Join(line.words, " "))
 	}
 	return nil
 }
@@ -233,17 +225,15 @@ func keyNamed(may []key, name string) (key, bool) {
 	return key{}, false
 }
 
-// parse reads one line as the key among may that its first word names,
-// and checks its words and its tail against that key. The inside is the
-// block the line is in, or nothing.
+// parse reads a line's first word as a key and checks the line against it.
 func (file *reading) parse(at int, text string, may []key,
-	inside string) (key, Line, bool) {
+	inside string) (key, parsedLine, bool) {
 	head, tail, tailed := strings.Cut(text, divider)
 	tail = strings.TrimSpace(tail)
 	words := strings.Fields(head)
 	if len(words) == none {
 		file.refuse(at, "", noKey)
-		return key{}, Line{}, false
+		return key{}, parsedLine{}, false
 	}
 	name := words[first]
 	words = words[one:]
@@ -253,23 +243,21 @@ func (file *reading) parse(at int, text string, may []key,
 	each, known := keyNamed(may, name)
 	if !known {
 		file.refuse(at, name, unknown(may, inside))
-		return key{}, Line{}, false
+		return key{}, parsedLine{}, false
 	}
 	words, tailed = emptyTail(each, words, tailed)
 	if why := each.takes(len(words), tailed, tail); why != "" {
 		file.refuse(at, name, why)
-		return key{}, Line{}, false
+		return key{}, parsedLine{}, false
 	}
-	line := Line{Words: words, At: at}
+	line := parsedLine{words: words, at: at}
 	if each.tail {
-		line.Tail = tail
+		line.tail = tail
 	}
 	return each, line, true
 }
 
-// emptyTail is a line's words without a last "::", when its key takes a
-// tail and the line ends in one: a tail with nothing in it. For any other
-// key "::" is a word, such as an address to listen on.
+// emptyTail recognizes a trailing "::" as an empty tail only for keys that accept tails.
 func emptyTail(each key, words []string, tailed bool) ([]string, bool) {
 	last := len(words) - one
 	if tailed || !each.tail || last < none || words[last] != "::" {
@@ -278,11 +266,10 @@ func emptyTail(each key, words []string, tailed bool) ([]string, bool) {
 	return words[:last], true
 }
 
-// takes is why a line does not take what its key declares, or nothing
-// when it does.
+// takes is why a line does not match its key, or nothing when it does.
 func (each key) takes(words int, tailed bool, tail string) string {
 	switch {
-	case words < each.least || each.most != noMost && words > each.most:
+	case words < each.least || words > each.most:
 		return fmt.Sprintf("this key takes %s, and this line has %d",
 			each.wanted(), words)
 	case tailed && !each.tail:
@@ -295,14 +282,13 @@ func (each key) takes(words int, tailed bool, tail string) string {
 	return ""
 }
 
-// wanted is the words a key takes, said: "1 word", "2 to 3 words" or "at
-// least 2 words".
+// wanted is the word count a key requires.
 func (each key) wanted() string {
 	switch {
+	case strings.HasSuffix(each.words, "+"):
+		return "at least " + counted(each.least)
 	case each.most == each.least:
 		return counted(each.least)
-	case each.most == noMost:
-		return "at least " + counted(each.least)
 	}
 	return fmt.Sprintf("%d to %s", each.least, counted(each.most))
 }
@@ -315,8 +301,7 @@ func counted(words int) string {
 	return fmt.Sprintf("%d words", words)
 }
 
-// unknown is why a key that is not set here is refused, with the keys
-// there are.
+// unknown lists the keys available where an unrecognized key appeared.
 func unknown(may []key, inside string) string {
 	var names []string
 	for _, each := range may {

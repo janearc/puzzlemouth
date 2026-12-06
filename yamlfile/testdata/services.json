@@ -1,0 +1,15 @@
+{
+  "originalPort": 443,
+  "updatedPort": 8443,
+  "defaultTimeout": 30,
+  "newServicePort": 80,
+  "originalPeers": [1, 2],
+  "updatedPeers": [3],
+  "inheritedFalse": 3,
+  "explicitTrue": 7,
+  "firstKey": 1,
+  "secondKey": 2,
+  "firstValue": 100,
+  "secondValue": 200,
+  "updatedValue": 300
+}

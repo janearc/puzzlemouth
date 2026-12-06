@@ -2,7 +2,6 @@ package yamlfile
 
 import (
 	"bytes"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"strconv"
@@ -12,20 +11,25 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Schema is a compiled JSON Schema for YAML documents. NewSchema checks it.
-// Local references are supported; external references are refused without IO.
+// Schema holds a compiled JSON Schema for validating YAML documents. References
+// within the supplied schema are supported. External references are refused
+// without reading a file or making a network request.
+//
+//ninja:vow practice Consumers can store their compiled validation schema and reuse it across YAML documents.
 type Schema struct{ compiled *jsonschema.Schema }
 
-// NewSchema compiles raw JSON once. name identifies it in diagnostics and
-// resolves local references; it does not name a file to open or a URL to fetch.
+// NewSchema compiles a JSON Schema from raw. The name identifies the schema
+// in diagnostics and supplies the base for resolving its local references.
+//
+//ninja:vow practice Downstream programs compile their application-specific schema through this public constructor.
 func NewSchema(name string, raw []byte) (*Schema, error) {
 	document, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	compiler := jsonschema.NewCompiler()
-	// a loader for no scheme: a reference out of the schema is refused
-	// as jsonschema's UnsupportedURLSchemeError, and nothing is read.
+	// Register no URL schemes so external references yield UnsupportedURLSchemeError
+	// without performing I/O.
 	compiler.UseLoader(jsonschema.SchemeURLLoader{})
 	if err = compiler.AddResource(name, document); err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
@@ -37,9 +41,11 @@ func NewSchema(name string, raw []byte) (*Schema, error) {
 	return &Schema{compiled}, nil
 }
 
-// Read checks one YAML document against the schema and returns its syntax
-// tree, retaining lines for domain-specific checks. It refuses duplicate keys,
-// non-JSON values, and additional documents. No input or output is mutated.
+// Read validates one YAML document and returns its syntax tree with source
+// positions intact. It refuses duplicate keys, non-JSON values and additional
+// documents, and leaves the input untouched.
+//
+//ninja:vow practice Downstream validators read their YAML files through the compiled schema.
 func (schema *Schema) Read(name string, raw []byte) (*yaml.Node, error) {
 	if schema == nil || schema.compiled == nil {
 		return nil, fmt.Errorf("%s: no compiled schema", name)
@@ -48,42 +54,33 @@ func (schema *Schema) Read(name string, raw []byte) (*yaml.Node, error) {
 	if err := Read(name, raw, &node); err != nil {
 		return nil, err
 	}
-	if len(node.Content) != 1 {
+	if len(node.Content) != rootsPerDocument {
 		return nil, fmt.Errorf("%s: expected one document", name)
 	}
-	if err := plainKeys(name, node.Content[0]); err != nil {
+	if err := plainKeys(name, node.Content[first]); err != nil {
 		return nil, err
 	}
 	var value any
 	if err := node.Decode(&value); err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return nil, fmt.Errorf("%s: YAML must contain JSON-compatible "+
-			"values: %w", name, err)
-	}
-	value, err = jsonschema.UnmarshalJSON(bytes.NewReader(encoded))
+	value, err := exactValues(node.Content[first], value)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	if err = schema.compiled.Validate(value); err != nil {
-		return nil, schemaRefusal(name, node.Content[0], err)
+		return nil, schemaRefusal(name, node.Content[first], err)
 	}
 	return &node, nil
 }
 
-// plainKeys refuses, at its line, a mapping key in the YAML that would not
-// be the same member in the JSON the schema checks: one that is not a
-// plain string, YAML's merge key <<, or a key written twice.
-//
-// Decoding keeps one of two keys and drops the other without a word,
-// and a merge key brings in keys the file does not show. So the keys are
-// checked on the syntax tree, before anything is decoded.
+// Check keys on the syntax tree, before decoding can collapse duplicates or
+// expand merges. Schema object keys must be explicit strings. The spelling
+// "<<" is reserved even when quoted. Report a refusal at the key itself.
 func plainKeys(name string, node *yaml.Node) error {
 	if node.Kind == yaml.MappingNode {
 		seen := map[string]bool{}
-		for i := 0; i+1 < len(node.Content); i += 2 {
+		for i := first; i < len(node.Content); i += nodesPerEntry {
 			key := node.Content[i]
 			plain := key.Kind == yaml.ScalarNode &&
 				key.Tag == "!!str" && key.Value != "<<"
@@ -106,23 +103,19 @@ func plainKeys(name string, node *yaml.Node) error {
 	return nil
 }
 
-// schemaRefusal is a failed validation as file:line:column: err, at the
-// first value that failed. jsonschema says where as a path through the
-// JSON it was given, which a person cannot find in the YAML they wrote.
-//
-// Where the YAML has no node at the whole path, it is the nearest one it
-// has, and the error says so. An error that is not a validation's is
-// file: err.
+// Find the source line and column for the first validation failure. When its
+// instance path extends beyond the YAML tree, report the closest node and
+// include the missing path. Other errors carry only the document name.
 func schemaRefusal(name string, root *yaml.Node, err error) error {
 	var invalid *jsonschema.ValidationError
 	if !errors.As(err, &invalid) {
 		return fmt.Errorf("%s: %w", name, err)
 	}
-	first := invalid
-	for len(first.Causes) > 0 {
-		first = first.Causes[0]
+	leaf := invalid
+	for len(leaf.Causes) > emptyCount {
+		leaf = leaf.Causes[first]
 	}
-	path := first.InstanceLocation
+	path := leaf.InstanceLocation
 	at, whole := nodeAt(root, path)
 	if !whole {
 		where := "/" + strings.Join(path, "/")
@@ -132,9 +125,8 @@ func schemaRefusal(name string, root *yaml.Node, err error) error {
 	return fmt.Errorf("%s:%d:%d: %w", name, at.Line, at.Column, err)
 }
 
-// nodeAt is the node at path under node, and true. Where some piece of
-// path is not there, it is the deepest node on the way that is, and
-// false. A piece is a mapping's key or a sequence's index.
+// Follow mapping keys and sequence indexes. Return the deepest node reached
+// and whether the complete path exists.
 func nodeAt(node *yaml.Node, path []string) (*yaml.Node, bool) {
 	for _, piece := range path {
 		next, found := child(node, piece)
@@ -146,19 +138,18 @@ func nodeAt(node *yaml.Node, path []string) (*yaml.Node, bool) {
 	return node, true
 }
 
-// child is the node under piece, and whether there is one: a mapping's
-// value for the key piece, or a sequence's item at the index piece.
+// Look up one mapping key or sequence index. Return nil and false when it is absent.
 func child(node *yaml.Node, piece string) (*yaml.Node, bool) {
 	switch node.Kind {
 	case yaml.MappingNode:
-		for i := 0; i+1 < len(node.Content); i += 2 {
+		for i := first; i < len(node.Content); i += nodesPerEntry {
 			if node.Content[i].Value == piece {
-				return node.Content[i+1], true
+				return node.Content[i+valueOffset], true
 			}
 		}
 	case yaml.SequenceNode:
 		index, err := strconv.Atoi(piece)
-		if err == nil && index >= 0 && index < len(node.Content) {
+		if err == nil && index >= first && index < len(node.Content) {
 			return node.Content[index], true
 		}
 	}

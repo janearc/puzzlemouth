@@ -17,3 +17,14 @@ const (
 
 // one is a count of one. It's defined.
 const one = 1
+
+const (
+	// firstWord is the start of an argv or result slice, defined by zero-based indexing.
+	firstWord = 0
+	// helpSpellings counts the current and legacy agent help options, defined by the CLI contract.
+	helpSpellings = 2
+	// duplicateCount is the number of declarations in a duplicate pair, as defined by the grammar.
+	duplicateCount = 2
+	// ownerDirectory is the mode for owner-only directory access, defined by Unix.
+	ownerDirectory = 0o700
+)

@@ -142,3 +142,26 @@ func TestTheToolsAreHeldToTheGolden(t *testing.T) {
 			"says:\n%s", toolGoldenFile, got.String())
 	}
 }
+
+func TestLongAndShortClashesNameEachAffectedVerbOnce(t *testing.T) {
+	for _, tc := range []struct {
+		flag     pzm.Flag
+		expected []string
+	}{
+		{pzm.Switch("delete", 'l', "both"), []string{"delete", "look"}},
+		{pzm.Switch("delete", 'd', "one"), []string{"delete"}},
+	} {
+		err := askingTool(tc.flag).Check()
+		if err == nil {
+			t.Fatal("accepted conflicting flags")
+		}
+		if strings.Count(err.Error(), "asks for verb ") != len(tc.expected) {
+			t.Fatal(err)
+		}
+		for _, name := range tc.expected {
+			if !strings.Contains(err.Error(), "asks for verb "+name) {
+				t.Fatal(name, err)
+			}
+		}
+	}
+}

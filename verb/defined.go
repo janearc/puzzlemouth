@@ -3,6 +3,5 @@ package verb
 // none is the count of nothing. It's defined.
 const none = 0
 
-// firstWord is the place of the one word of a help-width line. It's
-// defined: the line takes one.
+// firstWord is defined by the single argument to a help-width line.
 const firstWord = 0

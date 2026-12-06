@@ -1,0 +1,56 @@
+numbers:
+  - name: e2e-cancel-ms
+    value: 250
+    says: milliseconds available for the test binary to start before checking cancellation
+    kind: picked
+    by: Puzzlemouth maintainers in rc-v0.1.5 (pzmtest/e2e_test.go), 2026-12-06
+  - name: text-allocation-samples
+    value: 20
+    says: run count for the release allocation regression on plain output
+    kind: picked
+    by: Puzzlemouth maintainers in rc-v0.1.5 (output/output_test.go), 2026-12-06
+  - name: mock-legacy-overflow-terms
+    value: 150
+    says: number of comma-separated legacy build-tag pairs in the malformed single-clause fixture
+    kind: picked
+    by: Puzzlemouth maintainers in rc-v0.1.5 (pzmtest/mocks_test.go), 2026-12-06
+  - name: mock-combined-overflow-terms
+    value: 1100
+    says: number of conjunctive legacy build constraints used to exceed the Go parser expression budget
+    kind: picked
+    by: Puzzlemouth maintainers in rc-v0.1.5 (pzmtest/mocks_test.go), 2026-12-06
+  - name: daemon-example-port
+    value: 18500
+    says: loopback port used in the service declaration example
+    kind: picked
+    by: Puzzlemouth maintainers in rc-v0.1.5 (daemon), 2026-12-06
+  - name: daemon-test-command-seconds
+    value: 15
+    says: wall-clock bound for a detached command in the integration test
+    kind: picked
+    by: Puzzlemouth maintainers in rc-v0.1.5 (daemon), 2026-12-06
+  - name: daemon-test-wait-seconds
+    value: 5
+    says: seconds allowed for the test service to start or finish
+    kind: picked
+    by: Puzzlemouth maintainers in rc-v0.1.5 (daemon), 2026-12-06
+  - name: daemon-test-ready-poll-ms
+    value: 5
+    says: milliseconds between initial test readiness polls
+    kind: picked
+    by: Puzzlemouth maintainers in rc-v0.1.5 (daemon), 2026-12-06
+  - name: daemon-test-stop-poll-ms
+    value: 10
+    says: milliseconds between shutdown probes in the detached command test
+    kind: picked
+    by: Puzzlemouth maintainers in rc-v0.1.5 (daemon), 2026-12-06
+  - name: daemon-test-child-timeout-ms
+    value: 100
+    says: milliseconds allowed to a deliberately hung test child
+    kind: picked
+    by: Puzzlemouth maintainers in rc-v0.1.5 (daemon), 2026-12-06
+  - name: daemon-test-foreign-timeout-ms
+    value: 350
+    says: milliseconds allowed for the test to reject a foreign healthy process
+    kind: picked
+    by: Puzzlemouth maintainers in rc-v0.1.5 (daemon), 2026-12-06

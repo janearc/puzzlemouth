@@ -1,0 +1,7 @@
+{
+  "originalCount": 7, "updatedCount": 9, "inlineCount": 5, "inlineValue": 3,
+  "originalPorts": [4], "nullablePorts": [1, null, null, 3],
+  "originalValues": [1, 2, 3, 4], "updatedValues": [3, 4],
+  "writeThroughView": 17, "standaloneKey": 9, "explicitKey": 1, "inheritedKey": 2,
+  "originalFlag": 10, "explicitFlag": 7, "inheritedFlag": 4, "untypedFlag": 2.5
+}

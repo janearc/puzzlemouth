@@ -31,7 +31,7 @@ func TestAgeSaysTheCommit(t *testing.T) {
 
 // --who, and who, say who built the tool and the sessions behind it.
 func TestWhoSaysTheBuilder(t *testing.T) {
-	want := "demo is not signed\ndemo was built by sid/1a2b3c4d on box\n" +
+	want := "demo signature was not checked\ndemo was built by sid/1a2b3c4d on box\n" +
 		"the last sessions to commit: sid/aaaaaaaa, sid/bbbbbbbb\n" +
 		"no signer is set: no key is vouched for; add a signer line to " +
 		"/pzm-tests-have-no-home/.config/pzm/config\n"

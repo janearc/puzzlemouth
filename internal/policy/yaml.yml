@@ -1,0 +1,11 @@
+numbers:
+  - name: yaml-normalization-minimum-steps
+    value: 1000
+    says: minimum merge-expansion budget for a small document
+    kind: picked
+    by: Puzzlemouth maintainers in 9f70e5b (yamlfile/yamlfile.go), 2026-12-06
+  - name: yaml-normalization-steps-per-node
+    value: 100
+    says: merge-expansion budget per input node
+    kind: picked
+    by: Puzzlemouth maintainers in 9f70e5b (yamlfile/yamlfile.go), 2026-12-06

@@ -48,20 +48,22 @@ func TestFactsLeftOutAreRefused(t *testing.T) {
 // Each part left out alone is refused alone, as is any value outside its
 // kind.
 func TestEachFactIsStated(t *testing.T) {
+	const unstatedKind = 0 // Defined by the zero value of a fact.
+	const unknownKind = 9  // Defined to lie outside the enumeration in this fixture.
 	for part, facts := range map[string]verb.Facts{
 		"where it writes": verb.NewFacts("", verb.Deletes,
 			verb.ThisMachine, verb.NoOne, verb.Light),
 		"what it does to what is there": verb.NewFacts(verb.WritesState,
-			9, verb.ThisMachine, verb.NoOne, verb.Light),
+			unknownKind, verb.ThisMachine, verb.NoOne, verb.Light),
 		"whether it reaches outside the machine": verb.NewFacts(
-			verb.WritesState, verb.Deletes, 0, verb.NoOne, verb.Light),
+			verb.WritesState, verb.Deletes, unstatedKind, verb.NoOne, verb.Light),
 		"whether it needs a person": verb.NewFacts(verb.WritesState,
-			verb.Deletes, verb.ThisMachine, 9, verb.Light),
+			verb.Deletes, verb.ThisMachine, unknownKind, verb.Light),
 		"how hard it works the machine": verb.NewFacts(verb.WritesState,
-			verb.Deletes, verb.ThisMachine, verb.NoOne, 0),
+			verb.Deletes, verb.ThisMachine, verb.NoOne, unstatedKind),
 	} {
 		said := refused(facts)
-		if strings.Count(said, "facts:") != 1 ||
+		if strings.Count(said, "facts:") != one ||
 			!strings.Contains(said, part+" is not said") {
 			t.Errorf("%s left out: %q", part, said)
 		}
@@ -125,7 +127,8 @@ func TestEveryFactHasWords(t *testing.T) {
 			verb.ThisMachine, verb.NoOne, verb.Light))
 	}
 	for _, reaches := range []verb.Reach{verb.ThisMachine, verb.Outside} {
-		every = append(every, verb.NewFacts(verb.WritesTo("x"),
+		destination := verb.WritesTo("x")
+		every = append(every, verb.NewFacts(destination,
 			verb.Changes, reaches, verb.NoOne, verb.Light))
 	}
 	for _, needs := range []verb.Person{verb.NoOne, verb.Prompt,
@@ -138,12 +141,26 @@ func TestEveryFactHasWords(t *testing.T) {
 		every = append(every, verb.NewFacts(verb.WritesState,
 			verb.Deletes, verb.ThisMachine, verb.NoOne, load))
 	}
+	const separators = 4 // Defined by the five components of a facts line.
 	for _, facts := range every {
 		said := facts.String()
-		if refused(facts) != "" || strings.Count(said, "; ") != 4 ||
+		if refused(facts) != "" || strings.Count(said, "; ") != separators ||
 			strings.Contains(said, "; ;") ||
 			strings.HasSuffix(said, "; ") {
 			t.Errorf("%q: %q", said, refused(facts))
+		}
+	}
+}
+
+// the test: a verb is heavy when it can hold a cpu or the gpu at full
+// load, and light otherwise; pzm gives the heavy ones --share.
+func TestHeavyIsAFullLoad(t *testing.T) {
+	for load, heavy := range map[verb.Load]bool{verb.Light: false,
+		verb.FullCPU: true, verb.FullGPU: true} {
+		facts := verb.NewFacts(verb.WritesNothing, verb.LeavesAlone,
+			verb.ThisMachine, verb.NoOne, load)
+		if facts.Heavy() != heavy {
+			t.Errorf("%v: heavy %v, not %v", facts, facts.Heavy(), heavy)
 		}
 	}
 }
@@ -195,17 +212,19 @@ func ExampleInAFunction() {
 // alone or in a list. Naming it in a comment is not that. Nor is the
 // string set aside or inside a function handed to the call. The check does
 // not see which verb the call runs. One that writes nothing need not.
-func TestAWritingVerbsExampleMustPassDryRun(t *testing.T) {
-	check := func(example verb.Example, facts verb.Facts) error {
-		made, err := verb.New("tidy", 't', "h", "p", example, facts)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return verb.Check(writing, made)
+func checkWritingExample(t *testing.T, example verb.Example, facts verb.Facts) error {
+	t.Helper()
+	made, err := verb.New("tidy", 't', "h", "p", example, facts)
+	if err != nil {
+		t.Fatal(err)
 	}
+	return verb.Check(writing, made)
+}
+
+func TestAWritingVerbsExampleMustPassDryRun(t *testing.T) {
 	for _, example := range []verb.Example{"ExampleWet",
 		"ExampleInAComment", "ExampleSetAside", "ExampleInAFunction"} {
-		if err := check(example, deletes); err == nil ||
+		if err := checkWritingExample(t, example, deletes); err == nil ||
 			!strings.Contains(err.Error(), "verb tidy: it writes its "+
 				"state directory, so "+string(example)+" must pass "+
 				"\"--dry-run\" to some call, and none does") {
@@ -214,11 +233,11 @@ func TestAWritingVerbsExampleMustPassDryRun(t *testing.T) {
 	}
 	for _, example := range []verb.Example{"ExampleDry",
 		"ExampleListed", "ExampleInAHelper"} {
-		if err := check(example, deletes); err != nil {
+		if err := checkWritingExample(t, example, deletes); err != nil {
 			t.Errorf("%s: %v", example, err)
 		}
 	}
-	if err := check("ExampleWet", readsOnly); err != nil {
+	if err := checkWritingExample(t, "ExampleWet", readsOnly); err != nil {
 		t.Errorf("a verb that only reads: %v", err)
 	}
 }

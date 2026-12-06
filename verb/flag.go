@@ -34,8 +34,7 @@ func (flag Flag) Name() string { return string(flag.name) }
 // Long is the flag as it is given: its name after two hyphens.
 func (flag Flag) Long() string { return "--" + string(flag.name) }
 
-// Short is the flag's short form after one hyphen, or nothing when it has
-// none.
+// Short returns the short flag with its leading hyphen, or the empty string.
 func (flag Flag) Short() string {
 	if flag.short == NoShort {
 		return ""

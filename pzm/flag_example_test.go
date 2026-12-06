@@ -77,8 +77,8 @@ func ExampleSwitch() {
 	// a switch given a value is refused, and nothing runs
 	var errs strings.Builder
 	code := tool.Run([]string{"hello", "--loud=yes"}, os.Stdout, &errs)
-	fmt.Println(code, strings.Contains(errs.String(),
-		"a switch takes no value"))
+	refused := strings.Contains(errs.String(), "a switch takes no value")
+	fmt.Println(code, refused)
 	// Output:
 	// hello
 	// HELLO
@@ -93,14 +93,7 @@ func ExampleValue() {
 	facts := verb.NewFacts(verb.WritesNothing, verb.LeavesAlone,
 		verb.ThisMachine, verb.NoOne, verb.Light)
 	tool.Verb("hello", verb.NoShort, "says hello", "# hello", "ExampleValue", facts,
-		func(call pzm.Call) error {
-			if !call.Given("name") {
-				return sayHello(call)
-			}
-			_, err := fmt.Fprintf(call.Out(), "hello, %s\n",
-				call.Value("name"))
-			return err
-		}, pzm.Value("name", 'n', "who to say hello to"))
+		greetByName, pzm.Value("name", 'n', "who to say hello to"))
 	tool.Run([]string{"hello", "--name", "ada"}, os.Stdout, os.Stdout)
 	tool.Run([]string{"hello", "--name=bo"}, os.Stdout, os.Stdout)
 	tool.Run([]string{"-n", "cy", "hello"}, os.Stdout, os.Stdout)
@@ -119,14 +112,7 @@ func ExampleList() {
 	facts := verb.NewFacts(verb.WritesNothing, verb.LeavesAlone,
 		verb.ThisMachine, verb.NoOne, verb.Light)
 	tool.Verb("hello", verb.NoShort, "says hello", "# hello", "ExampleList", facts,
-		func(call pzm.Call) error {
-			for _, name := range call.List("to") {
-				fmt.Fprintf(call.Out(), "hello, %s\n", name)
-			}
-			_, err := fmt.Fprintln(call.Out(), len(call.List("to")),
-				"in all")
-			return err
-		}, pzm.List("to", verb.NoShort, "who to say hello to"))
+		greetEveryone, pzm.List("to", verb.NoShort, "who to say hello to"))
 	tool.Run([]string{"hello", "--to", "ada,bo"}, os.Stdout, os.Stdout)
 	tool.Run([]string{"hello", "--to="}, os.Stdout, os.Stdout)
 	// Output:
@@ -144,13 +130,7 @@ func ExampleTool_Flags() {
 	facts := verb.NewFacts(verb.WritesNothing, verb.LeavesAlone,
 		verb.ThisMachine, verb.NoOne, verb.Light)
 	tool.Verb("hello", verb.NoShort, "says hello", "# hello", "ExampleTool_Flags", facts,
-		func(call pzm.Call) error {
-			if call.Value("lang") == "fr" {
-				_, err := fmt.Fprintln(call.Out(), "bonjour")
-				return err
-			}
-			return sayHello(call)
-		})
+		greetInLanguage)
 	tool.Run([]string{"--lang", "fr", "hello"}, os.Stdout, os.Stdout)
 	tool.Run([]string{"hello", "--lang=fr"}, os.Stdout, os.Stdout)
 	tool.Run([]string{"hello"}, os.Stdout, os.Stdout)
@@ -167,15 +147,7 @@ func ExampleCall_In() {
 	facts := verb.NewFacts(verb.WritesNothing, verb.LeavesAlone,
 		verb.ThisMachine, verb.NoOne, verb.Light)
 	tool.Verb("hello", verb.NoShort, "says hello", "# hello", "ExampleCall_In", facts,
-		func(call pzm.Call) error {
-			name, err := io.ReadAll(call.In())
-			if err != nil {
-				return err
-			}
-			_, err = fmt.Fprintf(call.Out(), "hello, %s\n",
-				strings.TrimSpace(string(name)))
-			return err
-		})
+		greetFromInput)
 	tool.RunWith([]string{"hello"}, strings.NewReader("ada\n"),
 		os.Stdout, os.Stdout)
 	// Output:
@@ -192,7 +164,7 @@ func ExampleTool_RunWith() {
 	tool.Verb("hello", verb.NoShort, "says hello", "# hello", "ExampleTool_RunWith",
 		facts, sayHello)
 	tool.Verb("fail", verb.NoShort, "fails, always", "# fail", "ExampleTool_RunWith",
-		facts, func(pzm.Call) error { return errors.New("no") })
+		facts, refuseGreeting)
 	for _, args := range [][]string{{"hello"}, {"fail"},
 		{"hello", "--bogus"}} {
 		var out, errs strings.Builder
@@ -204,3 +176,42 @@ func ExampleTool_RunWith() {
 	// 1 "" "hi fail: no\n"
 	// 2 "" "hi: unknown flag: --bogus\n"
 }
+
+func greetByName(call pzm.Call) error {
+	if !call.Given("name") {
+		return sayHello(call)
+	}
+	_, err := fmt.Fprintf(call.Out(), "hello, %s\n",
+		call.Value("name"))
+	return err
+}
+
+func greetEveryone(call pzm.Call) error {
+	names := call.List("to")
+	for _, name := range names {
+		fmt.Fprintf(call.Out(), "hello, %s\n", name)
+	}
+	_, err := fmt.Fprintln(call.Out(), len(names),
+		"in all")
+	return err
+}
+
+func greetInLanguage(call pzm.Call) error {
+	if call.Value("lang") == "fr" {
+		_, err := fmt.Fprintln(call.Out(), "bonjour")
+		return err
+	}
+	return sayHello(call)
+}
+
+func greetFromInput(call pzm.Call) error {
+	name, err := io.ReadAll(call.In())
+	if err != nil {
+		return err
+	}
+	trimmed := strings.TrimSpace(string(name))
+	_, err = fmt.Fprintf(call.Out(), "hello, %s\n", trimmed)
+	return err
+}
+
+func refuseGreeting(pzm.Call) error { return errors.New("no") }

@@ -2,27 +2,34 @@ package pzm
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
+
+	"github.com/janearc/puzzlemouth/output"
+	"github.com/janearc/puzzlemouth/verb"
 )
 
-// builtinNames are the names pzm answers to itself, which no verb or
-// flag may have.
-var builtinNames = map[string]bool{"help": true, "agent-help": true,
+// builtinNames reserves the built-in commands and help spellings.
+var builtinNames = map[string]bool{"help": true, "agent-help": true, "help-claude": true,
 	"age": true, "who": true}
 
-// reserved are the names doc/verbs.md says pzm gives a tool, and to which
-// verbs. --dry-run is built, and the rest are not yet. Declaring one
-// shows the doc was not read, and it would clash with pzm's.
+// presentationFlags selects how the framework writes a command's output.
+var presentationFlags = []Flag{
+	Value("output-mode", verb.NoShort, "select human, agent or assistive presentation"),
+	Switch("assistive-output", verb.NoShort, "use linear assistive output"),
+}
 var reserved = map[string]string{
-	"dry-run":      "--dry-run to every verb whose facts say it writes",
-	"share":        "--share to every heavy verb",
-	"check-config": "check-config to every tool",
-	"edit-config":  "edit-config to every tool",
-	"seal":         "seal to every tool",
+	"output-mode":      "--output-mode to every tool",
+	"assistive-output": "--assistive-output to every tool",
+	"dry-run":          "--dry-run to every verb whose facts say it writes",
+	"share":            "--share to every heavy verb",
+	"check-config":     "check-config to every tool",
+	"edit-config":      "edit-config to every tool",
+	"seal":             "seal to every tool",
 }
 
-// givenByPzm is why a verb or a flag may not be named for something pzm
-// gives, or nothing when the name is not one of them.
+// givenByPzm identifies the framework feature that reserves a declaration name.
 func givenByPzm(name string) error {
 	if gives, ok := reserved[name]; ok {
 		return fmt.Errorf("pzm gives %s; see doc/verbs.md", gives)
@@ -30,9 +37,11 @@ func givenByPzm(name string) error {
 	return nil
 }
 
-// toolHelp is the tool's --help. It has the tool's line and a line for
-// each verb, then the tool's own flags and how to call it.
-func (tool *Tool) toolHelp() string {
+// toolHelp returns the cached root help page.
+func (tool *Tool) toolHelp() string { return tool.plan.toolHelp() }
+
+// renderToolHelp lists the tool's verbs and the spellings that select them.
+func (tool *Tool) renderToolHelp() string {
 	var page strings.Builder
 	fmt.Fprintf(&page, "%s: %s\n\n", tool.name, tool.help)
 	wide := none
@@ -43,6 +52,9 @@ func (tool *Tool) toolHelp() string {
 	for _, each := range tool.verbs {
 		fmt.Fprintf(&page, "  %-*s    %-5s%s\n", wide, each.verb.Name(),
 			each.verb.Short(), each.verb.Help())
+	}
+	for _, alias := range slices.Sorted(maps.Keys(tool.aliases)) {
+		fmt.Fprintf(&page, "  %s    alias for %s\n", alias, tool.aliases[alias])
 	}
 	if some(tool.flags) {
 		page.WriteString("\nfor every verb:\n" + flagLines(tool.flags))
@@ -55,19 +67,36 @@ func (tool *Tool) toolHelp() string {
 	}
 	page.WriteString("--help for this, --agent-help for the same, " +
 		"for an agent\n--age and --who for which build this is, " +
-		"and who made it\n")
+		"and who made it\n--output-mode " + string(output.Human) + "|" + string(output.Agent) + "|" + string(output.Assistive) + " or --assistive-output for presentation\n")
 	return page.String()
 }
 
-// verbHelp is one verb's --help: what it does and every way to ask for
-// it. Then come its flags and the tool's, which it answers to as well.
+// verbHelp renders a verb's usage and flags on first request and caches the page.
 func (tool *Tool) verbHelp(each declaredVerb) string {
+	name := each.verb.Name()
+	if saved, ok := tool.plan.verbPages.Load(name); ok {
+		return saved.(string)
+	}
+	page := tool.renderVerbHelp(each)
+	if args := tool.arguments[each.verb.Name()]; len(args) > none && args[len(args)-one].text {
+		page += "put options before the first positional word; quote shell metacharacters in text\n"
+	}
+	tool.plan.verbPages.Store(name, page)
+	return page
+}
+
+// renderVerbHelp describes one verb's arguments, flags and effects.
+func (tool *Tool) renderVerbHelp(each declaredVerb) string {
 	also := fmt.Sprintf("%s %s", tool.name, each.verb.Long())
 	if each.verb.Short() != "" {
 		also += fmt.Sprintf(" or %s %s", tool.name, each.verb.Short())
 	}
-	page := fmt.Sprintf("%s %s [ARGS]: %s\nthe same as %s\n", tool.name,
-		each.verb.Name(), each.verb.Help(), also) +
+	usage := each.verb.Name() + " [ARGS]"
+	if args, ok := tool.arguments[each.verb.Name()]; ok {
+		usage = strings.TrimSpace(each.verb.Name() + " " + argumentUsage(args))
+	}
+	page := fmt.Sprintf("%s %s: %s\nthe same as %s\n", tool.name,
+		usage, each.verb.Help(), also) +
 		flagLines(each.allFlags())
 	if some(tool.flags) {
 		page += "and for every verb:\n" + flagLines(tool.flags)
@@ -75,13 +104,17 @@ func (tool *Tool) verbHelp(each declaredVerb) string {
 	return page
 }
 
-// usage is a flag as it is given: its long form, its short one and what
-// it takes. Switches show nothing after it and values show one word.
-// Lists show two items with a comma.
+// usage shows the flag's accepted spellings and value syntax.
 func usage(flag Flag) string {
 	said := flag.declared.Long()
 	if flag.declared.Short() != "" {
 		said += ", " + flag.declared.Short()
+	}
+	if flag.legacy {
+		said += ", -" + flag.declared.Name()
+	}
+	if flag.optional {
+		return said + " [VALUE]"
 	}
 	switch flag.kind {
 	case valueKind:
@@ -92,8 +125,7 @@ func usage(flag Flag) string {
 	return said
 }
 
-// flagLines is a line for each flag with its usage and its help in
-// columns. It is nothing when there are no flags.
+// flagLines aligns the flag spellings and their descriptions in two columns.
 func flagLines(flags []Flag) string {
 	wide := none
 	for _, each := range flags {
@@ -108,12 +140,17 @@ func flagLines(flags []Flag) string {
 	return lines.String()
 }
 
-// agentHelp is the tool's --agent-help: one labelled line for each thing
-// and how it exits. Each verb's facts have a line of their own.
-func (tool *Tool) agentHelp() string {
+// agentHelp returns the cached, labelled command reference.
+func (tool *Tool) agentHelp() string { return tool.plan.agentHelp() }
+
+// renderAgentHelp writes the declarations as labelled records for an agent.
+func (tool *Tool) renderAgentHelp() string {
 	var page strings.Builder
 	fmt.Fprintf(&page, "tool %s: %s\n", tool.name, tool.help)
-	for _, toolFlag := range tool.flags {
+	for _, alias := range slices.Sorted(maps.Keys(tool.aliases)) {
+		fmt.Fprintf(&page, "alias %s: %s\n", alias, tool.aliases[alias])
+	}
+	for _, toolFlag := range slices.Concat(tool.flags, presentationFlags) {
 		fmt.Fprintf(&page, "flag %s: %s\n", usage(toolFlag),
 			toolFlag.declared.Help())
 	}
@@ -123,6 +160,12 @@ func (tool *Tool) agentHelp() string {
 			called += " " + each.verb.Short()
 		}
 		fmt.Fprintf(&page, "verb %s: %s\n", called, each.verb.Help())
+		if args, ok := tool.arguments[each.verb.Name()]; ok {
+			fmt.Fprintf(&page, "args %s: %s\n", each.verb.Name(), argumentUsage(args))
+			if len(args) > none && args[len(args)-one].text {
+				fmt.Fprintf(&page, "text %s: put options first; pass literal argv or quote text for the shell\n", each.verb.Name())
+			}
+		}
 		fmt.Fprintf(&page, "facts %s: %s\n", each.verb.Name(),
 			each.verb.Facts())
 		for _, verbFlag := range each.allFlags() {
@@ -137,4 +180,53 @@ func (tool *Tool) agentHelp() string {
 	fmt.Fprintf(&page, "call %s VERB [ARGS] or %s --VERB [ARGS]; exit 0 "+
 		"ran, 1 the verb failed, 2 nothing ran\n", tool.name, tool.name)
 	return page.String()
+}
+
+// simpleHelp answers common help requests before constructing the parser.
+func (tool *Tool) simpleHelp(args []string) (string, bool) {
+	if len(args) == none {
+		return tool.toolHelp(), true
+	}
+	if len(args) == twoWords {
+		name := args[first]
+		switch {
+		case args[first] == "help":
+			name = args[one]
+		case args[one] == "--help" || args[one] == "-h":
+		default:
+			return "", false
+		}
+		return tool.topicHelp(name)
+	}
+	if len(args) != one {
+		return "", false
+	}
+	switch args[first] {
+	case "--help", "-h", "help":
+		return tool.toolHelp(), true
+	case "--help-claude", "--agent-help", "--help-claude=true", "--agent-help=true":
+		return tool.agentHelp(), true
+	}
+	return "", false
+}
+
+// topicHelp resolves a help topic using the same aliases and verb selectors as dispatch.
+func (tool *Tool) topicHelp(topic string) (string, bool) {
+	if topic == "help" {
+		return tool.toolHelp(), true
+	}
+	name := tool.bareName(topic)
+	if strings.HasPrefix(topic, "-") {
+		// Only a command selector has a verb. Unknown spellings and
+		// ordinary options both resolve to the empty name.
+		name = tool.plan.meanings[topic].verb
+	}
+	i, ok := tool.plan.verbs[name]
+	if !ok {
+		return "", false
+	}
+	if i < len(tool.verbs) {
+		return tool.verbHelp(tool.verbs[i]), true
+	}
+	return tool.verbHelp(tool.builtinVerbs()[i-len(tool.verbs)]), true
 }

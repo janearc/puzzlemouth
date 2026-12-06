@@ -1,0 +1,6 @@
+[
+  {"yaml":"yes: 7\n<<: {true: 2.5}", "wantTrue":7, "wantFalse":0, "valid":true},
+  {"yaml":"<<: {true: [bad], false: 4}\nyes: 7", "wantTrue":7, "wantFalse":4, "valid":true},
+  {"yaml":"<<: [{yes: 7}, {true: 2.5, off: 3}]", "wantTrue":7, "wantFalse":3, "valid":true},
+  {"yaml":"yes: 7\n<<: {false: 2.5}", "wantTrue":0, "wantFalse":0, "valid":false}
+]

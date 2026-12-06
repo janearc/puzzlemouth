@@ -29,23 +29,12 @@ func importer() (*pzm.Tool, *heard) {
 	tool := pzm.New("demo", "a tool for testing pzm", "", "", "", "")
 	tool.Flags(pzm.Value("roots", 'r', "where the roots are"))
 	tool.Verb("import-agent", 'i', "imports an agent", "# import-agent",
-		"ExampleImportAgent", readsOnly, func(call pzm.Call) error {
-			seen.args = call.Args()
-			seen.from, seen.given = call.Value("from"), call.Given("from")
-			seen.loud = call.On("loud")
-			seen.tags = call.List("tags")
-			seen.roots = call.Value("roots")
-			if call.In() != nil {
-				raw, _ := io.ReadAll(call.In())
-				seen.in = string(raw)
-			}
-			return nil
-		},
+		"ExampleImportAgent", readsOnly, seen.record,
 		pzm.Value("from", 'f', "the old home"),
 		pzm.Switch("loud", 'l', "says more"),
 		pzm.List("tags", verb.NoShort, "words to keep"))
 	tool.Verb("plain", verb.NoShort, "takes no flags", "# plain", "ExamplePlain", readsOnly,
-		func(pzm.Call) error { return nil })
+		doNothing)
 	return tool, seen
 }
 
@@ -235,9 +224,7 @@ func TestAFlagGivenTwiceIsRefused(t *testing.T) {
 // A flag not made by Switch, Value or List keeps the tool from running.
 func TestAFlagPzmDidNotMakeIsRefused(t *testing.T) {
 	tool, seen := importer()
-	tool.Verb("v", verb.NoShort, "h", "p", "ExampleV", readsOnly, func(pzm.Call) error {
-		return nil
-	}, pzm.Flag{})
+	tool.Verb("v", verb.NoShort, "h", "p", "ExampleV", readsOnly, doNothing, pzm.Flag{})
 	code, _, errs := run(tool, "v")
 	if code != exitRefused || !strings.Contains(errs, "a flag not made by "+
 		"pzm.Switch") || seen.args != nil || tool.Check() == nil {
@@ -266,29 +253,19 @@ func TestAVerbAskedForLateIsRefused(t *testing.T) {
 // A verb or a flag named for what pzm gives every tool, or every verb of
 // a kind, is refused, saying so and where to read about it.
 func TestWhatPzmGivesIsNotDeclared(t *testing.T) {
-	for says, make := range map[string]func(tool *pzm.Tool){
-		"verb v: flag --dry-run: pzm gives --dry-run to every verb " +
-			"whose facts say it writes; see doc/verbs.md": func(tool *pzm.Tool) {
-			tool.Verb("v", verb.NoShort, "h", "p", "ExampleV", readsOnly, nothing,
-				pzm.Switch("dry-run", 'n', "h"))
-		},
-		"tool demo: flag --share: pzm gives --share to every heavy " +
-			"verb; see doc/verbs.md": func(tool *pzm.Tool) {
-			tool.Flags(pzm.Value("share", verb.NoShort, "h"))
-		},
-		"verb check-config: pzm gives check-config to every tool; " +
-			"see doc/verbs.md": func(tool *pzm.Tool) {
-			tool.Verb("check-config", verb.NoShort, "h", "p", "ExampleV", readsOnly, nothing)
-		},
-		"verb edit-config: pzm gives edit-config": func(tool *pzm.Tool) {
-			tool.Verb("edit-config", verb.NoShort, "h", "p", "ExampleV", readsOnly, nothing)
-		},
-		"verb seal: pzm gives seal": func(tool *pzm.Tool) {
-			tool.Verb("seal", verb.NoShort, "h", "p", "ExampleV", readsOnly, nothing)
-		},
+	for _, tc := range []struct {
+		declaration refusedFlags
+		says        string
+	}{
+		{refusedFlags{name: "v", local: []pzm.Flag{pzm.Switch("dry-run", 'n', "h")}}, "verb v: flag --dry-run: pzm gives --dry-run to every verb whose facts say it writes; see doc/verbs.md"},
+		{refusedFlags{global: []pzm.Flag{pzm.Value("share", verb.NoShort, "h")}}, "tool demo: flag --share: pzm gives --share to every heavy verb; see doc/verbs.md"},
+		{refusedFlags{name: "check-config"}, "verb check-config: pzm gives check-config to every tool; see doc/verbs.md"},
+		{refusedFlags{name: "edit-config"}, "verb edit-config: pzm gives edit-config"},
+		{refusedFlags{name: "seal"}, "verb seal: pzm gives seal"},
 	} {
 		tool, seen := built()
-		make(tool)
+		tc.declaration.apply(tool)
+		says := tc.says
 		code, _, errs := run(tool, "foo-bar")
 		if code != exitRefused || !strings.Contains(errs, says) ||
 			len(seen.said) != none || tool.Check() == nil {
@@ -297,101 +274,85 @@ func TestWhatPzmGivesIsNotDeclared(t *testing.T) {
 	}
 }
 
-// declaredWrong is a declaration that keeps the tool from running, and
-// the words its refusal holds.
-type declaredWrong struct {
-	why  string
-	make func(tool *pzm.Tool)
-	says string
+// refusedFlags describes the verb and tool-level flags in one rejected declaration.
+type refusedFlags struct {
+	name          verb.Name
+	local, global []pzm.Flag
 }
 
-// neverRuns holds that each declaration keeps the test tool from
-// running, and that Check says why.
-func neverRuns(t *testing.T, cases []declaredWrong) {
-	t.Helper()
-	for _, each := range cases {
+// apply adds both sides of a possible collision to the tool.
+func (flags refusedFlags) apply(tool *pzm.Tool) {
+	if flags.name != "" {
+		tool.Verb(flags.name, verb.NoShort, "h", "p", "ExampleV", readsOnly, doNothing, flags.local...)
+	}
+	tool.Flags(flags.global...)
+}
+
+// Flag collisions, reserved names and invalid names prevent even unrelated verbs from running.
+func TestInvalidFlagsPreventDispatch(t *testing.T) {
+	for _, tc := range []struct {
+		why   string
+		flags refusedFlags
+		says  string
+	}{
+		{"a bad name", refusedFlags{name: "v", local: []pzm.Flag{pzm.Switch("Bad Name", verb.NoShort, "h")}}, "Bad Name"},
+		{"pzm's name", refusedFlags{name: "v", local: []pzm.Flag{pzm.Switch("who", verb.NoShort, "h")}}, "pzm's own"},
+		{"pzm's short", refusedFlags{name: "v", local: []pzm.Flag{pzm.Switch("hush", 'h', "h")}}, "pzm's own"},
+		{"two names", refusedFlags{name: "v", local: []pzm.Flag{pzm.Switch("a", verb.NoShort, "h"), pzm.Value("a", verb.NoShort, "h")}}, "--a's"},
+		{"two shorts", refusedFlags{name: "v", local: []pzm.Flag{pzm.Switch("a", 'x', "h"), pzm.Value("b", 'x', "h")}}, "--a's"},
+		{"the tool's twice", refusedFlags{global: []pzm.Flag{pzm.Switch("a", verb.NoShort, "h"), pzm.Switch("a", verb.NoShort, "h")}}, "tool demo"},
+		{"a verb's name", refusedFlags{global: []pzm.Flag{pzm.Switch("foo-bar", verb.NoShort, "h")}}, "verb foo-bar's"},
+		{"a verb's short", refusedFlags{global: []pzm.Flag{pzm.Switch("loud", 'f', "h")}}, "verb foo-bar's"},
+		{"a verb's flag", refusedFlags{name: "v", local: []pzm.Flag{pzm.Value("from", 'q', "h")}, global: []pzm.Flag{pzm.Switch("quiet", 'q', "h")}}, "verb v has its own --from"},
+	} {
 		tool, seen := built()
-		each.make(tool)
+		tc.flags.apply(tool)
 		code, _, errs := run(tool, "foo-bar")
-		if code != exitRefused || !strings.Contains(errs, each.says) ||
-			len(seen.said) != none {
-			t.Errorf("%s: code %d, errs %q", each.why, code, errs)
-		}
-		if tool.Check() == nil {
-			t.Errorf("%s: Check let it in", each.why)
+		if code != exitRefused || !strings.Contains(errs, tc.says) || len(seen.said) != none || tool.Check() == nil {
+			t.Errorf("%s: code %d, errs %q, ran %v", tc.why, code, errs, seen.said)
 		}
 	}
-}
-
-// nothing is a verb that does nothing.
-func nothing(pzm.Call) error { return nil }
-
-// A verb's flags that cannot be declared keep the tool from running:
-// one that cannot be a flag, pzm's own, and two sharing a name or a
-// short flag.
-func TestAVerbsFlagsDeclaredWrongNeverRun(t *testing.T) {
-	verbWith := func(flags ...pzm.Flag) func(*pzm.Tool) {
-		return func(tool *pzm.Tool) {
-			tool.Verb("v", verb.NoShort, "h", "p", "ExampleV", readsOnly, nothing, flags...)
-		}
-	}
-	neverRuns(t, []declaredWrong{
-		{"a bad name", verbWith(pzm.Switch("Bad Name", verb.NoShort, "h")),
-			"Bad Name"},
-		{"pzm's name", verbWith(pzm.Switch("who", verb.NoShort, "h")), "pzm's own"},
-		{"pzm's short", verbWith(pzm.Switch("hush", 'h', "h")),
-			"pzm's own"},
-		{"two names", verbWith(pzm.Switch("a", verb.NoShort, "h"),
-			pzm.Value("a", verb.NoShort, "h")), "--a's"},
-		{"two shorts", verbWith(pzm.Switch("a", 'x', "h"),
-			pzm.Value("b", 'x', "h")), "--a's"},
-	})
-}
-
-// The tool's own flags that cannot be declared keep it from running: one
-// given twice, and one that is a verb's name, short flag, or one of its
-// flags.
-func TestTheToolsFlagsDeclaredWrongNeverRun(t *testing.T) {
-	neverRuns(t, []declaredWrong{
-		{"the tool's twice", func(tool *pzm.Tool) {
-			tool.Flags(pzm.Switch("a", verb.NoShort, "h"), pzm.Switch("a", verb.NoShort, "h"))
-		}, "tool demo"},
-		{"a verb's name", func(tool *pzm.Tool) {
-			tool.Flags(pzm.Switch("foo-bar", verb.NoShort, "h"))
-		}, "verb foo-bar's"},
-		{"a verb's short", func(tool *pzm.Tool) {
-			tool.Flags(pzm.Switch("loud", 'f', "h"))
-		}, "verb foo-bar's"},
-		{"a verb's flag", func(tool *pzm.Tool) {
-			tool.Verb("v", verb.NoShort, "h", "p", "ExampleV", readsOnly, nothing,
-				pzm.Value("from", 'q', "h"))
-			tool.Flags(pzm.Switch("quiet", 'q', "h"))
-		}, "verb v has its own --from"},
-	})
 }
 
 // A verb that asks for a flag it did not declare, or as another kind, is
 // a bug in the tool, and the panic says which.
 func TestAskingForAnUndeclaredFlagPanics(t *testing.T) {
-	for _, ask := range []func(pzm.Call){
-		func(call pzm.Call) { call.On("nope") },
-		func(call pzm.Call) { call.Value("nope") },
-		func(call pzm.Call) { call.List("nope") },
-		func(call pzm.Call) { call.Given("nope") },
-		func(call pzm.Call) { call.Value("loud") },
+	for _, request := range []invalidFlag{
+		{getter: "switch", name: "nope"}, {getter: "value", name: "nope"}, {getter: "list", name: "nope"}, {getter: "given", name: "nope"}, {getter: "value", name: "loud"},
 	} {
-		said := ""
 		tool := pzm.New("demo", "a tool for testing pzm", "", "", "", "")
-		tool.Verb("v", verb.NoShort, "h", "p", "ExampleV", readsOnly, func(call pzm.Call) error {
-			defer func() { said, _ = recover().(string) }()
-			ask(call)
-			return nil
-		}, pzm.Switch("loud", verb.NoShort, "h"))
-		run(tool, "v")
-		if !strings.Contains(said, "v asks for --") ||
-			!strings.Contains(said, "which it does not declare") {
-			t.Errorf("panicked with %q", said)
-		}
+		tool.Verb("v", verb.NoShort, "h", "p", "ExampleV", readsOnly, request.read, pzm.Switch("loud", verb.NoShort, "h"))
+		checkFlagPanic(t, tool, request)
+	}
+}
+
+type invalidFlag struct{ getter, name string }
+
+func (request invalidFlag) read(call pzm.Call) error {
+	switch request.getter {
+	case "switch":
+		call.On(request.name)
+	case "value":
+		call.Value(request.name)
+	case "list":
+		call.List(request.name)
+	case "given":
+		call.Given(request.name)
+	}
+	return nil
+}
+
+func checkFlagPanic(t *testing.T, tool *pzm.Tool, request invalidFlag) {
+	t.Helper()
+	defer expectFlagPanic(t, request)
+	run(tool, "v")
+}
+
+func expectFlagPanic(t *testing.T, request invalidFlag) {
+	t.Helper()
+	said, _ := recover().(string)
+	if !strings.Contains(said, "v asks for --"+request.name) || !strings.Contains(said, "which it does not declare") {
+		t.Errorf("%+v panicked with %q", request, said)
 	}
 }
 
@@ -404,15 +365,12 @@ func TestAVerbReadsWhatItIsGiven(t *testing.T) {
 	if code != exitOK || seen.in != "a payload" {
 		t.Errorf("code %d, errs %q, read %q", code, errs.String(), seen.in)
 	}
-	var stdin any
+	var stdin inputRecord
 	plain := pzm.New("demo", "a tool for testing pzm", "", "", "", "")
-	plain.Verb("v", verb.NoShort, "h", "p", "ExampleV", readsOnly, func(call pzm.Call) error {
-		stdin = call.In()
-		return nil
-	})
+	plain.Verb("v", verb.NoShort, "h", "p", "ExampleV", readsOnly, stdin.record)
 	run(plain, "v")
-	if stdin != os.Stdin {
-		t.Errorf("Run gave the verb %v, not standard input", stdin)
+	if stdin.reader != os.Stdin {
+		t.Errorf("Run gave the verb %v, not standard input", stdin.reader)
 	}
 }
 
@@ -458,3 +416,21 @@ func TestAHyphenWordAfterTwoHyphensIsAWord(t *testing.T) {
 		t.Errorf("code %d, errs %q, heard %+v", code, errs, seen)
 	}
 }
+
+// record keeps the arguments and input received by the handler.
+func (seen *heard) record(call pzm.Call) error {
+	seen.args = call.Args()
+	seen.from, seen.given = call.Value("from"), call.Given("from")
+	seen.loud = call.On("loud")
+	seen.tags = call.List("tags")
+	seen.roots = call.Value("roots")
+	if call.In() != nil {
+		raw, _ := io.ReadAll(call.In())
+		seen.in = string(raw)
+	}
+	return nil
+}
+
+type inputRecord struct{ reader io.Reader }
+
+func (input *inputRecord) record(call pzm.Call) error { input.reader = call.In(); return nil }

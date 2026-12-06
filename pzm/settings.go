@@ -11,8 +11,7 @@ import (
 	"github.com/janearc/puzzlemouth/verb"
 )
 
-// pzmFile is what pzm's own config, ~/.config/pzm/config, may say. With
-// no config nobody is vouched for and help is held to the default width.
+// pzmFile declares the signer keys and help width accepted in ~/.config/pzm/config.
 type pzmFile struct {
 	Signers []who.Signer `config:"signer,1,tail" help:"a person whose signature on a build --who vouches for"`
 	Width   verb.Width   `config:"help-width,1" help:"the most characters a line of help may have"`
@@ -21,9 +20,7 @@ type pzmFile struct {
 // schema is what pzmFile may say, made once.
 var schema = must(config.NewSchema[pzmFile]())
 
-// must is the schema of a declaration that is fixed in this file, which
-// a test of this package holds sound. It panics on a refusal, since
-// nothing a caller does can make the declaration right.
+// must checks a schema declared by this package during initialization.
 func must[File any](made *config.Schema[File],
 	err error) *config.Schema[File] {
 	if err != nil {
@@ -32,9 +29,8 @@ func must[File any](made *config.Schema[File],
 	return made
 }
 
-// settings are what pzm's own config says. With no config they are
-// the defaults: nobody is vouched for and help is held to the default
-// width.
+// settings holds the signer keys and help width read from Puzzlemouth's config.
+// The defaults trust no signers and use verb.DefaultHelpWidth.
 type settings struct {
 	path     string // where the config is, or would be
 	homeless error  // why there is no home to hold one; nil with a home
@@ -42,25 +38,10 @@ type settings struct {
 	width    verb.Width
 }
 
-// settled is the result of reading the config, kept so it is read once.
-type settled struct {
-	set *settings
-	err error
-}
+// settings returns the shared parser settings and any error encountered loading them.
+func (tool *Tool) settings() (*settings, error) { return tool.loadSettings() }
 
-// settings is what pzm's config says. It reads the config the
-// first time and remembers what it found, or why it could not.
-func (tool *Tool) settings() (*settings, error) {
-	if tool.settled == nil {
-		set, err := readSettings()
-		tool.settled = &settled{set, err}
-	}
-	return tool.settled.set, tool.settled.err
-}
-
-// configPath is ~/.config/pzm/config under the home the environment
-// gives, or why it gives none. It is not made. No tool's config is
-// pzm's to open.
+// configPath resolves ~/.config/pzm/config without creating it.
 func configPath() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -69,12 +50,8 @@ func configPath() (string, error) {
 	return filepath.Join(home, ".config", "pzm", "config"), nil
 }
 
-// readSettings reads pzm's own config, never a tool's. A config that is
-// not there is the defaults, and one that is there and cannot be read,
-// or does not conform, is refused whole, each wrong line named.
-//
-// No home, as under cron or env -i, is the defaults too: nobody can have
-// written a config there. Why there is none is kept, for --who to say.
+// readSettings loads the framework config. A missing home or file yields
+// default settings. An unreadable or invalid file fails the entire read.
 func readSettings() (*settings, error) {
 	path, err := configPath()
 	if err != nil {
@@ -82,6 +59,11 @@ func readSettings() (*settings, error) {
 		return &settings{homeless: err, width: width}, nil
 	}
 	raw, err := os.ReadFile(path)
+	return parseSettings(path, raw, err)
+}
+
+// parseSettings keeps the default help width when the settings file is absent.
+func parseSettings(path string, raw []byte, err error) (*settings, error) {
 	if errors.Is(err, os.ErrNotExist) {
 		return &settings{path: path, width: verb.DefaultHelpWidth}, nil
 	}
@@ -99,14 +81,13 @@ func readSettings() (*settings, error) {
 	return &settings{path: path, signers: *vouched, width: file.Width}, nil
 }
 
-// vouchFor is the signers of a config, or nil and every name that is
-// set twice, each at its line. config has already seen to each key.
+// vouchFor collects the configured signers and reports every duplicate with its location.
 func vouchFor(path string, each []who.Signer) (*who.Signers, error) {
 	var refused []error
 	vouched := new(who.Signers)
 	for _, signer := range each {
-		if err := vouched.Add(signer.Name, signer.Key); err != nil {
-			at := signer.At
+		if err := signer.Vouch(vouched); err != nil {
+			at := signer.LineNumber()
 			named := fmt.Errorf("%s:%d: signer: %w", path, at, err)
 			refused = append(refused, named)
 		}
@@ -117,8 +98,7 @@ func vouchFor(path string, each []who.Signer) (*who.Signers, error) {
 	return vouched, nil
 }
 
-// helpRefusals is each line of help in the tool that is over width: a
-// verb's, a verb's own flag's, or a flag of the tool.
+// helpRefusals reports verb and flag descriptions exceeding the configured width.
 func (tool *Tool) helpRefusals(width verb.Width) []error {
 	var refused []error
 	for _, each := range tool.flags {

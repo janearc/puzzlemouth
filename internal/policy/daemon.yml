@@ -1,0 +1,36 @@
+numbers:
+  - name: daemon-log-capacity
+    value: 128
+    says: maximum number of recent structured log records retained
+    kind: picked
+    by: Puzzlemouth maintainers in 23e4e8b (daemon/service.go), 2026-12-05
+  - name: daemon-grace-seconds
+    value: 10
+    says: seconds allowed for startup and each graceful shutdown phase
+    kind: picked
+    by: Puzzlemouth maintainers in 23e4e8b (daemon/service.go), 2026-12-05
+  - name: daemon-client-seconds
+    value: 3
+    says: seconds before a control client aborts a request
+    kind: picked
+    by: Puzzlemouth maintainers in 4888e1d (daemon/commands.go), 2026-12-05
+  - name: daemon-header-seconds
+    value: 3
+    says: seconds allowed to read a control request header
+    kind: picked
+    by: Puzzlemouth maintainers in 4888e1d (daemon/service.go), 2026-12-05
+  - name: daemon-write-seconds
+    value: 5
+    says: seconds allowed to write a control response
+    kind: picked
+    by: Puzzlemouth maintainers in 4888e1d (daemon/service.go), 2026-12-05
+  - name: daemon-idle-seconds
+    value: 30
+    says: seconds a keep-alive connection may stay idle
+    kind: picked
+    by: Puzzlemouth maintainers in 4888e1d (daemon/service.go), 2026-12-05
+  - name: daemon-readiness-ms
+    value: 25
+    says: milliseconds between detached readiness probes
+    kind: picked
+    by: Puzzlemouth maintainers in 7816384 (daemon/commands.go), 2026-12-05

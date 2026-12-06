@@ -1,0 +1,5 @@
+{
+  "elements": 2048,
+  "maximumAllocatedBytes": 1048576,
+  "rationale": "A 32 KiB string-header backing array plus planner metadata fits within 1 MiB. Multiplying its byte span by the element size instead of dividing uses more than 8 MiB."
+}

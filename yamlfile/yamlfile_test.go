@@ -2,6 +2,8 @@ package yamlfile_test
 
 import (
 	"errors"
+	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -54,7 +56,7 @@ func wants(t *testing.T, err error, pieces ...string) {
 	if err == nil {
 		t.Fatalf("the file was taken, wanted %q", pieces)
 	}
-	if got := strings.Count(err.Error(), "bad.yaml"); got != 1 {
+	if got := strings.Count(err.Error(), "bad.yaml"); got != singleton {
 		t.Errorf("the file is named %d times, not once: %v", got, err)
 	}
 	for _, piece := range pieces {
@@ -69,25 +71,21 @@ func TestAGoodFileFillsTheType(t *testing.T) {
 	if err := yamlfile.Read("good.yaml", []byte(good), &into); err != nil {
 		t.Fatal(err)
 	}
-	if into.Title != "the lodge" || into.Ratio != 6.84 || !into.Quiet {
-		t.Errorf("the plain fields: %+v", into)
-	}
-	if len(into.Members) != 2 || into.Members[0] != (member{"ada", 2}) ||
-		into.Members[1] != (member{"grace", 3}) {
-		t.Errorf("the list, in the order written: %+v", into.Members)
-	}
-	if into.Inner == nil || *into.Inner != (member{"edsger", 4}) {
-		t.Errorf("the nested value: %+v", into.Inner)
+	want := fixture[shape](t, "good.json")
+	if !reflect.DeepEqual(into, want) {
+		t.Fatalf("read %+v; want %+v", into, want)
 	}
 }
 
 // A key the file leaves out keeps what the caller put there.
 func TestAKeyTheFileLeavesOutKeepsTheCallersDefault(t *testing.T) {
-	into := shape{Title: "unnamed", Ratio: 1}
-	if err := yamlfile.Read("good.yaml", []byte("ratio: 2\n"), &into); err != nil {
+	into := shape{Title: "unnamed"}
+	wantRatio := fixture[shape](t, "good.json").Ratio
+	raw := fmt.Sprintf("ratio: %v\n", wantRatio)
+	if err := yamlfile.Read("good.yaml", []byte(raw), &into); err != nil {
 		t.Fatal(err)
 	}
-	if into.Title != "unnamed" || into.Ratio != 2 {
+	if into.Title != "unnamed" || into.Ratio != wantRatio {
 		t.Errorf("default kept, key set: %+v", into)
 	}
 }
@@ -143,14 +141,15 @@ func TestEveryKindOfRefusalIsAnErrorAndLeavesIntoUntouched(t *testing.T) {
 		"a wrong type":      "title: a\nratio: fast\n",
 		"not YAML":          "title: a\nquiet: [\n",
 		"a second document": "title: a\n---\ntitle: b\n",
+		"a broken second":   "title: a\n---\nquiet: [\n",
 	} {
-		into := shape{Title: "unnamed", Members: []member{{"keep", 1}}}
+		into := shape{Title: "unnamed", Members: []member{{Name: "keep"}}}
 		err := yamlfile.Read("bad.yaml", []byte(bad), &into)
 		if err == nil {
 			t.Errorf("%s was taken", why)
 		}
-		if into.Title != "unnamed" || len(into.Members) != 1 ||
-			into.Members[0] != (member{"keep", 1}) {
+		if into.Title != "unnamed" || len(into.Members) != singleton ||
+			into.Members[first] != (member{Name: "keep"}) {
 			t.Errorf("%s changed the destination: %+v", why, into)
 		}
 	}
@@ -217,14 +216,60 @@ func TestAStringFieldKeepsWhatWasWritten(t *testing.T) {
 func TestTheLibrarysRefusalIsKept(t *testing.T) {
 	_, err := readInto("title: x\nratio: fast\n")
 	var typed *yaml.TypeError
-	if !errors.As(err, &typed) || len(typed.Errors) != 1 {
+	if !errors.As(err, &typed) || len(typed.Errors) != singleton {
 		t.Fatalf("not kept: %v", err)
 	}
-	if want := "bad.yaml:\n  " + typed.Errors[0]; err.Error() != want {
+	if want := "bad.yaml:\n  " + typed.Errors[first]; err.Error() != want {
 		t.Errorf("said %q, want %q", err, want)
 	}
 	_, err = readInto("title: x\n---\ntitle: y\n")
 	if err == nil || errors.Unwrap(err) != nil {
 		t.Errorf("a second document is Read's own refusal: %v", err)
+	}
+}
+
+// Regression, 2026-11-09, found reading the source: a second document
+// that is not YAML was taken. Only a second document that decoded was
+// refused; any other error from it, and not only the end of the text,
+// let the first document through.
+func TestABrokenSecondDocumentIsRefused(t *testing.T) {
+	for _, bad := range []string{"title: x\n---\nquiet: [\n",
+		"title: x\n---\ntitle: 'y\n", "title: x\n---\na: b: c\n"} {
+		into := shape{Title: "unnamed"}
+		err := yamlfile.Read("bad.yaml", []byte(bad), &into)
+		if err == nil || into.Title != "unnamed" {
+			t.Errorf("%q was taken: %+v, %v", bad, into, err)
+		}
+		if err != nil && errors.Unwrap(err) == nil {
+			t.Errorf("%q lost the library's refusal: %v", bad, err)
+		}
+	}
+}
+
+// Anti-test: a second document with nothing in it is still a second
+// document. The parser gives it a null node, so naming its line cannot
+// reach past an empty list.
+func TestAnEmptySecondDocumentIsRefused(t *testing.T) {
+	for _, bad := range []string{"title: x\n---\n", "title: x\n---\n# a\n"} {
+		into := shape{Title: "unnamed"}
+		err := yamlfile.Read("bad.yaml", []byte(bad), &into)
+		if err == nil || into.Title != "unnamed" {
+			t.Errorf("%q was taken: %+v, %v", bad, into, err)
+		}
+	}
+}
+
+type emptyFileReader struct {
+	into shape
+	err  error
+}
+
+// Exercise the stream-free public read with a previously allocated destination.
+func (reader *emptyFileReader) read() { reader.err = yamlfile.Read("empty.yml", nil, &reader.into) }
+
+func TestEmptyReadDoesNotAllocateADecoder(t *testing.T) {
+	var reader emptyFileReader
+	if allocations := testing.AllocsPerRun(singleton, reader.read); reader.err != nil || allocations != float64(zero) {
+		t.Fatal(allocations, reader.err)
 	}
 }

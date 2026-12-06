@@ -62,9 +62,10 @@ func leftOut() map[string]*fstest.MapFile {
 	}
 }
 
-// Check and Shown refuse an example that go test does not run because it
-// leaves its file out. They name the file and say so.
+// Check refuses an example that go test does not run because it
+// leaves its file out. The manual omits the example.
 func TestAnExampleInAFileLeftOutIsRefused(t *testing.T) {
+	const noExamples = 0 // Defined result when every example file is excluded.
 	for name, file := range leftOut() {
 		tests := fstest.MapFS{name: file}
 		err := verb.Check(tests, declared(t))
@@ -72,9 +73,8 @@ func TestAnExampleInAFileLeftOutIsRefused(t *testing.T) {
 			!strings.Contains(err.Error(), "leaves out") {
 			t.Errorf("%s: Check said %v", name, err)
 		}
-		if shown, err := verb.Shown(tests, declared(t)); err == nil ||
-			!strings.Contains(err.Error(), name) {
-			t.Errorf("%s: Shown said %q, %v", name, shown, err)
+		if shown, err := verb.ExampleSources(tests); err != nil || len(shown) != noExamples {
+			t.Errorf("%s: indexed examples %v: %v", name, shown, err)
 		}
 	}
 }
@@ -90,8 +90,8 @@ func TestAnExampleInAFileThatIsBuiltIsHeld(t *testing.T) {
 		if err := verb.Check(tests, declared(t)); err != nil {
 			t.Errorf("%s: Check said %v", why, err)
 		}
-		if _, err := verb.Shown(tests, declared(t)); err != nil {
-			t.Errorf("%s: Shown said %v", why, err)
+		if shown, err := verb.ExampleSources(tests); err != nil || shown["ExampleFooBar"] == "" {
+			t.Errorf("%s: ExampleSources said %v", why, err)
 		}
 	}
 }
@@ -119,15 +119,15 @@ func TestTwoExamplesLeftOutAreRefused(t *testing.T) {
 	}
 }
 
-// Check and Shown say so when a build constraint cannot be read.
+// Check and ExampleSources say so when a build constraint cannot be read.
 func TestABadConstraintIsSaid(t *testing.T) {
 	tests := fstest.MapFS{"bad_test.go": constrained("&& ||")}
 	if err := verb.Check(tests, declared(t)); err == nil ||
 		!strings.Contains(err.Error(), "bad_test.go") {
 		t.Errorf("Check said %v", err)
 	}
-	if _, err := verb.Shown(tests, declared(t)); err == nil {
-		t.Error("Shown showed an example from a file it cannot read")
+	if _, err := verb.ExampleSources(tests); err == nil {
+		t.Error("ExampleSources showed an example from a file it cannot read")
 	}
 }
 

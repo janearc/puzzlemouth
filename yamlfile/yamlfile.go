@@ -1,16 +1,12 @@
-// Package yamlfile is the one way a pzm program reads a YAML file. The
-// caller's type says the shape: Read fills a value of it from the file,
-// by the yaml tags on its fields.
+// Package yamlfile reads YAML data files into Go values. Struct fields and
+// their yaml tags describe the expected shape. Package config reads tool
+// settings.
 //
-// It is for data files such as numbers.yaml and sources.yaml. Tool
-// settings are not YAML; they are read by package config.
-//
-// A file is taken whole or not at all. It is refused for a key the type
-// has no field for, a key written twice, a value of the wrong type for
-// its field, and text that is not YAML.
-//
-// Every refusal names the file, and the line wherever the YAML library
-// gives one. It gives one for all but some faults of syntax.
+// Read applies a file as one update. Unknown fields, duplicate mapping keys,
+// invalid syntax and values that would lose information cause the complete
+// update to fail. Integer fields require an exact conversion, and null needs
+// a destination that can represent it. Errors identify the file and include
+// source lines when the YAML parser supplies them.
 package yamlfile
 
 import (
@@ -18,77 +14,62 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"strings"
 
+	"github.com/janearc/puzzlemouth/internal/defaults"
+	"github.com/janearc/puzzlemouth/internal/policy"
 	"gopkg.in/yaml.v3"
 )
 
-// Read fills into from raw, the text of the file called name. The name is
-// only for the errors; nothing is opened.
+// Read applies one YAML document in raw to into. The name identifies the source
+// in diagnostics. The caller supplies the bytes and any defaults. Empty and
+// comment-only streams leave the destination untouched. A nil destination or a
+// second document, including an empty or malformed one, is an error.
 //
-// Fields are matched by their yaml tags. A field with no tag is matched by
-// its name in lower case. A field tagged "-" is not part of the file.
+// Struct fields use their yaml tags or, by default, their lowercase Go names.
+// The "-" tag excludes a field. An unknown field, duplicate mapping key,
+// incompatible value or syntax error rejects the update. Read reports multiple
+// errors when the YAML decoder can continue. It names the file once and gives
+// source lines when available. The destination stays unchanged on failure.
 //
-// Read refuses, all at once where the YAML library allows it:
+// An omitted key retains its default, including inside an existing map entry.
+// String fields preserve scalar spellings such as yes and 010. Integer fields
+// require an exact conversion. Null is accepted only where the destination can
+// represent it.
 //
-//   - a key that no field of the type has;
-//   - a value that cannot be the type of its field, such as hello for an
-//     int;
-//   - text that is not YAML at all, which stops at the first fault the
-//     library finds;
-//   - a key written twice in one mapping, which also stops there: the
-//     library reports the first twice-written key and nothing after it.
-//
-// The error holds the file name once, then one refusal to a line, each as
-// "line N: why". Read returns nothing but the error, and when it refuses,
-// into is untouched, as config's Schema.Read leaves it.
-//
-// Only what the file says is written to into. A key the file leaves out
-// keeps the value into held, so a caller sets its defaults first. An empty
-// file, or one of only comments, is not a refusal and leaves into as it
-// was.
-//
-// Scalars are taken as written, whatever they look like: yes stays the
-// string yes and 010 the string 010 when the field is a string. Read does
-// not turn them into true or 8. It is the caller's to refuse a name it
-// finds confusing.
-//
-// Read reads the first YAML document of raw and refuses a file with a
-// second one. It refuses a nil into.
-//
-// A pointer or a map that the caller set in into before is filled in
-// place, so a refused file may leave it part filled. Every other field is
-// as the caller had it.
-func Read[T any](name string, raw []byte, into *T) error {
+// Read detaches mutable defaults before decoding. Shared references keep their
+// relationships, including overlapping slice views with distinct lengths and
+// capacities. An opaque mutable default that cannot be detached is refused.
+func Read[File any](name string, raw []byte, into *File) error {
 	if into == nil {
 		return fmt.Errorf("%s: there is nowhere to read the file into",
 			name)
 	}
-	work := *into
-	decoder := yaml.NewDecoder(bytes.NewReader(raw))
-	decoder.KnownFields(true)
-	err := decoder.Decode(&work)
-	if errors.Is(err, io.EOF) {
+	if len(raw) == emptyCount {
 		return nil
 	}
+	tree, err := readDocument(name, raw)
+	if tree == nil {
+		return err
+	}
+	work, commit, err := defaults.Stage(into)
 	if err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	if dst, ok := any(work).(*yaml.Node); ok {
+		*dst = *tree
+	} else if err := decodeDocument(tree, raw, work); err != nil {
 		return &refused{name: name, why: reasons(err), err: err}
 	}
-	var second yaml.Node
-	if decoder.Decode(&second) == nil {
-		why := fmt.Sprintf("line %d: a second document; a file holds "+
-			"one", second.Content[first].Line)
-		return &refused{name: name, why: []string{why}}
-	}
-	*into = work
+	commit()
 	return nil
 }
 
 // first is the first place in a list. It's defined.
 const first = 0
 
-// reasons are the refusals the YAML library gives, one to a line, each
-// beginning with its line where it has one.
+// Extract individual YAML diagnostics, preserving source lines when available.
 func reasons(err error) []string {
 	var typed *yaml.TypeError
 	if errors.As(err, &typed) {
@@ -97,10 +78,8 @@ func reasons(err error) []string {
 	return []string{strings.TrimPrefix(err.Error(), "yaml: ")}
 }
 
-// refused is a file Read would not take. It says the file's name once,
-// then each reason on a line of its own. It unwraps to the YAML library's
-// error, so errors.As still reaches a *yaml.TypeError. A refusal of
-// Read's own, such as a second document, has none.
+// Group diagnostics under the file name. A decoder failure keeps its cause
+// so callers can recover a yaml.TypeError with errors.As.
 type refused struct {
 	name string
 	why  []string
@@ -113,4 +92,70 @@ func (file *refused) Error() string {
 }
 
 // Unwrap is the YAML library's error, or nil for a refusal of Read's own.
+//
+//ninja:vow waste errors.Unwrap and errors.As dispatch this standard method through an interface.
 func (file *refused) Unwrap() error { return file.err }
+
+// Parse a single document and preserve the source position of an unwanted second document.
+func readDocument(name string, raw []byte) (*yaml.Node, error) {
+	decoder := yaml.NewDecoder(bytes.NewReader(raw))
+	var tree yaml.Node
+	err := decoder.Decode(&tree)
+	if err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil, nil
+		}
+		return nil, &refused{name: name, why: reasons(err), err: err}
+	}
+	var second yaml.Node
+	err = decoder.Decode(&second)
+	if err == nil {
+		why := fmt.Sprintf("line %d: a second document; a file holds "+
+			"one", second.Content[first].Line)
+		return nil, &refused{name: name, why: []string{why}}
+	}
+	if !errors.Is(err, io.EOF) {
+		return nil, &refused{name: name, why: reasons(err), err: err}
+	}
+	return &tree, nil
+}
+
+// Use the normal typed decoder unless merges or staged map entries require a common effective tree.
+func decodeDocument[File any](tree *yaml.Node, raw []byte, work *File) error {
+	check := typeCheck{fields: make(map[reflect.Type]map[string]yamlField)}
+	root := tree.Content[first]
+	size, merged := mergeSize(root)
+	dst := reflect.ValueOf(work).Elem()
+	seeded := hasMapDefaults(dst, make(map[any]bool))
+	var err error
+	if merged || seeded {
+		err = check.decodeEffective(root, dst, seeded, size)
+	} else {
+		typed := yaml.NewDecoder(bytes.NewReader(raw))
+		typed.KnownFields(true)
+		err = typed.Decode(work)
+		if err == nil {
+			check.value(root, reflect.TypeFor[File](), reflect.Value{})
+		}
+	}
+	if len(check.errors) != emptyCount {
+		return &yaml.TypeError{Errors: check.errors}
+	}
+	return err
+}
+
+// Validate and decode the same effective mapping so key collisions follow the destination Go type.
+func (check *typeCheck) decodeEffective(root *yaml.Node, dst reflect.Value, seeded bool, size int) error {
+	// Resolve merge precedence in the declared Go key type so validation and
+	// decoding use the same effective entries and source lines.
+	check.normalize = true
+	check.budget = max(policy.Int("yaml-normalization-minimum-steps"), size*policy.Int("yaml-normalization-steps-per-node"))
+	root = check.value(root, dst.Type(), dst)
+	if len(check.errors) != emptyCount {
+		return nil
+	}
+	if seeded {
+		return check.decodeSeeded(root, dst)
+	}
+	return root.Decode(dst.Addr().Interface())
+}

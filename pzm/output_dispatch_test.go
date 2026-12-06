@@ -1,0 +1,83 @@
+package pzm_test
+
+import (
+	"io"
+	"strings"
+	"testing"
+
+	"github.com/janearc/puzzlemouth/pzm"
+	"github.com/janearc/puzzlemouth/verb"
+	"go.uber.org/mock/gomock"
+)
+
+func TestDeclaredHandlerUsesOneOutputAcrossModes(t *testing.T) {
+	t.Setenv("PZM_ASSISTIVE_OUTPUT", "")
+	tool := pzm.NewTool("out", "output tests", pzm.BuildInfo{})
+	tool.Verb("say", verb.NoShort, "say", "# say", "Example_say", readsOnly, writeModeRecords)
+	for _, tc := range []struct {
+		line string
+		code int
+		want string
+	}{
+		{"say --assistive-output", exitOK, "item: one two\nitem: three\n"},
+		{"--output-mode human say", exitOK, "item: one   two\nitem: three\n"},
+		{"say --output-mode agent", exitOK, "item: one two\nthree\nreduced by 8 bytes before this summary\n"},
+		{"say --output-mode assistive --assistive-output", exitOK, "item: one two\nitem: three\n"},
+		{"say --output-mode=", exitRefused, "needs human, agent or assistive"},
+		{"say --output-mode=none", exitRefused, "must be human, agent or assistive"},
+		{"say --output-mode=human --assistive-output", exitRefused, "conflicts"},
+	} {
+		var out, errs strings.Builder
+		rc := tool.RunWith(strings.Fields(tc.line), nil, &out, &errs)
+		if rc != tc.code || tc.code == exitOK && out.String() != tc.want || tc.code != exitOK && (out.Len() != none || !strings.Contains(errs.String(), tc.want)) {
+			t.Errorf("%s: %d %q %q", tc.line, rc, out.String(), errs.String())
+		}
+	}
+}
+
+type rejectSummary struct{ strings.Builder }
+
+func (sink *rejectSummary) Write(data []byte) (int, error) {
+	if strings.HasPrefix(string(data), "reduced by") {
+		return none, io.ErrClosedPipe
+	}
+	return sink.Builder.Write(data)
+}
+
+func TestSummaryWriteFailureReportsTheDispatchedVerb(t *testing.T) {
+	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
+	tool.Declare(pzm.NewCommand("say", "say", "# say", "Example_say", readsOnly, writeMultiwordRecord).WithArguments())
+	var out rejectSummary
+	var errs strings.Builder
+	if code := tool.RunWith([]string{"say", "--output-mode=agent"}, nil, &out, &errs); code != exitFailed || out.String() != "a b\n" || !strings.Contains(errs.String(), "sample say: io: read/write on closed pipe") {
+		t.Fatal(code, out.String(), errs.String())
+	}
+}
+
+func writeModeRecords(call pzm.Call) error {
+	writer := call.Output()
+	for _, item := range []string{"one   two", "three"} {
+		if err := writer.Record("item", item); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeMultiwordRecord(call pzm.Call) error { return call.Output().Record("", "a  b") }
+
+// A consumer may forward a tool's output into another presentation writer.
+// Rejection of the first record must stop the handler before its next record.
+func TestDispatchStopsOnRejectedOutputRecord(t *testing.T) {
+	tool := pzm.NewTool("out", "output tests", pzm.BuildInfo{})
+	tool.Declare(pzm.NewCommand("say", "say", "# say", "Example_say", readsOnly, writeModeRecords))
+	ctrl := gomock.NewController(t)
+	sink := pzm.NewMockPresentation(ctrl)
+	first := []byte("item: one two\n")
+	sink.EXPECT().Write(first).Return(none, io.ErrClosedPipe)
+	var errs strings.Builder
+	in := pzm.NewInvocation(nil, sink, &errs)
+	if code := tool.Invoke([]string{"say", "--output-mode=assistive"}, in); code != exitFailed || !strings.Contains(errs.String(), "out say: "+io.ErrClosedPipe.Error()) {
+		t.Fatal(code, errs.String())
+	}
+}

@@ -1,0 +1,5 @@
+# no lint lines, so the rules in ~/.config/game/config apply. a lint
+# line here replaces all of them; add one only with the whole block.
+
+# i am unreasonably chatty
+allow README.md words paragraph rows

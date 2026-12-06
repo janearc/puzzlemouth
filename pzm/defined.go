@@ -7,13 +7,10 @@ const (
 	// one is a count of one, and the step from a length to the last
 	// place. It's defined.
 	one = 1
-	// statusRan is the status of a command that worked. It's defined
-	// by the shell.
+	// statusRan is the successful exit status defined by the shell convention.
 	statusRan = 0
-	// statusFailed is the status of a command that ran and failed. It's
-	// defined by the shell.
+	// statusFailed is the exit status defined by Puzzlemouth for a handler failure.
 	statusFailed = 1
-	// statusUnread is the status of a command that could not be run, such
-	// as for a flag given wrong. It's defined by the shell as misuse.
+	// statusUnread is the exit status defined by Puzzlemouth for a refused invocation.
 	statusUnread = 2
 )

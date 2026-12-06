@@ -303,3 +303,24 @@ func TestATypeThatIsNotAStructIsRefused(t *testing.T) {
 		t.Errorf("the refusal does not say a file is a struct: %v", text)
 	}
 }
+
+func TestKeysRejectExtraFieldsEvenWhenTailIsSpelledCorrectly(t *testing.T) {
+	type invalid struct {
+		Value quiet `config:"value,1,tail,extra" help:"a value"`
+	}
+	_, err := config.NewSchema[invalid]()
+	if err == nil || !strings.Contains(err.Error(), "a tag is key,words or key,words,tail") {
+		t.Fatal(err)
+	}
+}
+
+func TestInvalidKeyDoesNotClaimItsName(t *testing.T) {
+	type invalid struct {
+		Broken string `config:"store,1"`
+		Good   string `config:"store,1" help:"the store"`
+	}
+	_, err := config.NewSchema[invalid]()
+	if err == nil || !strings.Contains(err.Error(), "field Broken:") || strings.Contains(err.Error(), "field Good:") {
+		t.Fatalf("invalid key produced misleading diagnostics: %v", err)
+	}
+}

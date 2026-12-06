@@ -19,6 +19,7 @@ const toolHelp = `demo: a tool for testing pzm
 demo VERB [ARGS], or demo --VERB [ARGS]
 --help for this, --agent-help for the same, for an agent
 --age and --who for which build this is, and who made it
+--output-mode human|agent|assistive or --assistive-output for presentation
 `
 
 // helped is the test tool with a verb that has no short flag, to show
@@ -26,7 +27,7 @@ demo VERB [ARGS], or demo --VERB [ARGS]
 func helped() *pzm.Tool {
 	tool, _ := built()
 	tool.Verb("quiet", verb.NoShort, "has no short flag", "# quiet", "ExampleQuiet", readsOnly,
-		func(pzm.Call) error { return nil })
+		doNothing)
 	return tool
 }
 
@@ -59,6 +60,8 @@ func TestAVerbsHelp(t *testing.T) {
 // agentHelp is what --agent-help says of the test tool: one labelled line
 // per thing and how it exits. Each verb's facts have their own line.
 const agentHelp = `tool demo: a tool for testing pzm
+flag --output-mode VALUE: select human, agent or assistive presentation
+flag --assistive-output: use linear assistive output
 verb foo-bar -f: foos the bar
 facts foo-bar: ` + readOnlyWords + `
 verb baz -b: fails, always
@@ -93,9 +96,24 @@ func TestPzmsOwnNamesAreTaken(t *testing.T) {
 	for _, name := range []string{"help", "agent-help", "age", "who"} {
 		tool, _ := built()
 		tool.Verb(verb.Name(name), verb.NoShort, "h", "p", "ExampleTaken", readsOnly,
-			func(pzm.Call) error { return nil })
+			doNothing)
 		if err := tool.Check(); err == nil || !strings.Contains(err.Error(), name) {
 			t.Errorf("%s: Check said %v", name, err)
+		}
+	}
+}
+
+func TestVerbHelpReflectsLaterDeclarations(t *testing.T) {
+	tool := helped()
+	var first strings.Builder
+	if code := tool.RunWith([]string{"foo-bar", "--help"}, nil, &first, nil); code != exitOK {
+		t.Fatal(code)
+	}
+	tool.Flags(pzm.Value("extra", verb.NoShort, "added later"))
+	for _, args := range [][]string{{"foo-bar", "--help"}, {"foo-bar", "-h"}, {"help", "foo-bar"}} {
+		var page strings.Builder
+		if code := tool.RunWith(args, nil, &page, nil); code != exitOK || !strings.Contains(page.String(), "--extra VALUE") || page.String() == first.String() {
+			t.Fatal(args, code, page.String())
 		}
 	}
 }

@@ -1,10 +1,6 @@
-// Package age answers --age: which commit a binary was built from, and how
-// long ago that commit was made.
-//
-// game build stamps two variables into a command's main package with
-// -ldflags: build, the short commit, and built, the commit's time. The
-// command declares them and passes them here. Any binary built with plain
-// go build has neither, and the answer says so.
+// Package age reports the source commit and its age for --age. Game stamps
+// the short commit and commit time into build and built with -ldflags.
+// A plain go build leaves those values empty.
 package age
 
 import (

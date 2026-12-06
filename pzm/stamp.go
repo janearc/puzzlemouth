@@ -18,16 +18,21 @@ type Built string
 // Who is the session and machine that ran the build, from main.who.
 type Who string
 
-// Sessions are the last sessions to commit behind the build. main.sids
-// holds them joined with commas.
+// Sessions lists contributing commit sessions, comma-separated in main.sids.
 type Sessions string
 
-// stamps are what game built into a tool; a tool built by go has none.
-type stamps struct {
+// BuildInfo holds the revision, time, builder and contributing sessions.
+// Its zero value describes a tool built without stamps.
+type BuildInfo struct {
 	build Build
 	built Built
 	who   Who
 	sids  Sessions
+}
+
+// NewBuildInfo groups the four stamps supplied by Game at build time.
+func NewBuildInfo(build Build, built Built, who Who, sessions Sessions) BuildInfo {
+	return BuildInfo{build: build, built: built, who: who, sids: sessions}
 }
 
 // builtinVerbs are the verbs every tool has from pzm: --age and --who.
@@ -59,15 +64,19 @@ func (tool *Tool) age(call Call) error {
 	return err
 }
 
-// who is --who: who built the tool and the sessions behind it. It also
-// says whether the signature beside it checks.
+// who reports the builder, contributing sessions and available signature information.
 func (tool *Tool) who(call Call) error {
 	vouch, err := tool.signedBy()
 	if err != nil {
 		return err
 	}
-	said := who.Of(string(tool.name), string(tool.stamps.who),
-		string(tool.stamps.sids), vouch.signer)
+	name, builder, sessions := string(tool.name), string(tool.stamps.who), string(tool.stamps.sids)
+	var said string
+	if tool.executable == "" || vouch.unvouched != nil {
+		said = who.Unchecked(name, builder, sessions)
+	} else {
+		said = who.Of(name, builder, sessions, vouch.signer)
+	}
 	if vouch.unvouched != nil {
 		said += "\nno signer is set: no key is vouched for; " +
 			vouch.unvouched.Error()
@@ -82,13 +91,10 @@ type vouch struct {
 	unvouched error  // why no key is vouched for; nil when one may be
 }
 
-// signedBy is who signed the running binary, by the signature beside it,
-// among the signers the config sets. It is nobody when there is no
-// signature, and an error when one does not check or is by a stranger.
-//
-// When no signer is set it is nobody, and unvouched says why: there is
-// no home to hold a config, with the error that found none, or the
-// config sets no signer, with where to add one.
+// signedBy verifies the executable's signature against configured keys.
+// A missing signature yields an empty signer. With no configured keys it
+// records the reason verification is unavailable. Invalid or untrusted
+// signatures return an error.
 func (tool *Tool) signedBy() (*vouch, error) {
 	set, err := tool.settings()
 	if err != nil {

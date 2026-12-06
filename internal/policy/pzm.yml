@@ -1,0 +1,56 @@
+numbers:
+  - name: cpu-check-minimum-ms
+    value: 100
+    says: minimum measured CPU milliseconds before scheduler noise is tolerable
+    kind: picked
+    by: Puzzlemouth RC maintainer, 2026-12-05 (23e4e8b)
+  - name: cpu-check-ceiling-percent
+    value: 30
+    says: maximum percent of one core allowed by the quarter-core compliance check
+    kind: picked
+    by: Puzzlemouth RC maintainer, 2026-12-05 (23e4e8b)
+  - name: cpu-fixture-hash-batch
+    value: 10000
+    says: SHA-256 iterations per sample in the paced and unpaced CPU tests
+    kind: picked
+    by: Puzzlemouth RC maintainer, 2026-12-05 (23e4e8b)
+  - name: cpu-fixture-ms
+    value: 160
+    says: target CPU milliseconds for an in-process worker fixture
+    kind: picked
+    by: Puzzlemouth RC maintainer, 2026-12-05 (23e4e8b)
+  - name: cpu-child-fixture-ms
+    value: 250
+    says: target CPU milliseconds for a reaped child worker fixture
+    kind: picked
+    by: Puzzlemouth RC maintainer, 2026-12-05 (81fdb81)
+  - name: cpu-test-timeout-seconds
+    value: 20
+    says: maximum elapsed seconds per isolated CPU fixture
+    kind: picked
+    by: Puzzlemouth RC maintainer, 2026-12-05 (23e4e8b)
+  - name: pzm-benchmark-medium-verbs
+    value: 64
+    says: verb count for the medium dispatch benchmark and allocation comparison
+    kind: picked
+    by: Puzzlemouth RC maintainer, 2026-12-05 (a6d1dfe)
+  - name: pzm-benchmark-large-verbs
+    value: 256
+    says: verb count for the largest dispatch benchmark
+    kind: picked
+    by: Puzzlemouth RC maintainer, 2026-12-05 (a6d1dfe)
+  - name: pzm-allocation-runs
+    value: 12
+    says: warm dispatches per public allocation measurement
+    kind: picked
+    by: Puzzlemouth RC maintainer, 2026-12-05 (a6d1dfe)
+  - name: pzm-allocation-factor
+    value: 2
+    says: maximum allocation multiplier when unrelated verbs are added
+    kind: picked
+    by: Puzzlemouth RC maintainer, 2026-12-05 (a6d1dfe)
+  - name: pzm-canonicalization-samples
+    value: 20
+    says: measurements of ordinary options without compatibility translation
+    kind: picked
+    by: Puzzlemouth RC maintainer, 2026-12-05 (23e4e8b)

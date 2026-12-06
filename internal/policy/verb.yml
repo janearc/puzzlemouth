@@ -1,0 +1,6 @@
+numbers:
+  - name: verb-default-help-width
+    value: 70
+    says: maximum summary width in cells for the public DefaultHelpWidth constant
+    kind: picked
+    by: Puzzlemouth maintainers in 04f8767 (verb/verb.go), 2026-10-27

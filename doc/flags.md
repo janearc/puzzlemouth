@@ -12,12 +12,13 @@ tool.Verb("hello", verb.NoShort, "says hello", page, "Example_hello", facts, hel
 	pzm.List("to", verb.NoShort, "everyone to say hello to"))
 ```
 
-## the three kinds
+## flag kinds
 
     kind     declared       given                     read
     switch   pzm.Switch     --loud, -l                call.On("loud")
     value    pzm.Value      --name ada, --name=ada,   call.Value("name")
                             -n ada, -nada
+    optional pzm.OptionalValue --again, --again=file  call.Given and call.Value
     list     pzm.List       --to ada,bo, --to=ada,bo  call.List("to")
 
 `--help` shows a switch as `--loud, -l`, a value as `--name, -n VALUE`
@@ -26,6 +27,24 @@ and a list as `--to A,B`.
 call.Given tells a value of nothing (`--name=`) from no value at all.
 `--to=` gives a list that is empty. any list given as `--to a,,b`
 is refused, since an empty item is never meant.
+
+OptionalValue can be given bare. After the verb, the next ordinary word is
+its value. A following option or delimiter leaves it empty. Attach a
+dash-leading path with --again=-file. Before the verb a known verb or word
+alias is the selector, so use --again=history to pass that name as data.
+
+    pzm.Value("from", verb.NoShort, "source").LegacyLong()
+
+This also accepts -from road and -from=road. Declarations that overlap a
+valid shorthand cluster are refused. A required value takes the next word
+verbatim, even `--`. With `mutants --report --again`, the report value is
+`--again` and the optional flag stays absent. In `mutants -- --again`, the
+delimiter preserves `--again` as a positional argument.
+
+    tool.Alias("who", "history")
+
+This binds only the bare word. Build provenance remains available as --who.
+The root help spellings --help-claude and --agent-help request the same page.
 
 ## flags and words
 
@@ -106,7 +125,7 @@ says why, for the tool's tests. pzm refuses:
 - any name that is not lowercase words joined by hyphens.
 - two flags of one verb with one name or one short flag.
 - any tool's flag that is a verb's name or short flag or one of its flags.
-- any flag not made by pzm.Switch, pzm.Value or pzm.List.
+- any flag not made by pzm.Switch, pzm.Value, pzm.OptionalValue or pzm.List.
 - any verb's flag that has the name or short flag of any verb. before the
   verb that word asks for the verb, so the flag could not be given.
 
@@ -128,11 +147,13 @@ says:
 
     --dry-run      asks the verb to say what it would do, and do none of it
 
-doc/verbs.md promises these too. they are not built yet. pzm keeps their
+Every heavy verb accepts `--share <cores>`. Each verb also accepts
+--output-mode human|agent|assistive or --assistive-output.
+
+The following config commands are planned. they are not built yet. pzm keeps their
 names, so a tool that declares one is refused now. that is better than a
 tool that breaks when pzm's version lands:
 
-    --share        on every heavy verb
     check-config   a verb every tool has
     edit-config    a verb every tool has
     seal           a verb every tool has

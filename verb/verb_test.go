@@ -147,16 +147,16 @@ var broken = fstest.MapFS{
 	"broken_test.go": {Data: []byte("package foo_test\n\nfunc {")},
 }
 
-// Check and Shown say so when a test file does not parse, rather than
+// Check and ExampleSources say so when a test file does not parse, rather than
 // answering from the files that did.
 func TestABrokenTestFileIsSaid(t *testing.T) {
 	if err := verb.Check(broken, declared(t)); err == nil ||
 		!strings.Contains(err.Error(), "broken_test.go") {
 		t.Errorf("Check said %v", err)
 	}
-	if _, err := verb.Shown(broken, declared(t)); err == nil ||
+	if _, err := verb.ExampleSources(broken); err == nil ||
 		!strings.Contains(err.Error(), "broken_test.go") {
-		t.Errorf("Shown said %v", err)
+		t.Errorf("ExampleSources said %v", err)
 	}
 }
 
@@ -174,15 +174,15 @@ func (tests unread) ReadFile(name string) ([]byte, error) {
 	return tests.MapFS.ReadFile(name)
 }
 
-// Check and Shown pass on the error when a test file cannot be read.
+// Check and ExampleSources pass on the error when a test file cannot be read.
 func TestAnUnreadTestFileIsSaid(t *testing.T) {
 	tests := unread{fstest.MapFS{"foo_test.go": source["foo_test.go"],
 		"gone_test.go": {Data: []byte("package foo_test")}}}
 	if err := verb.Check(tests, declared(t)); !errors.Is(err, errUnread) {
 		t.Errorf("Check said %v", err)
 	}
-	if _, err := verb.Shown(tests, declared(t)); !errors.Is(err, errUnread) {
-		t.Errorf("Shown said %v", err)
+	if _, err := verb.ExampleSources(tests); !errors.Is(err, errUnread) {
+		t.Errorf("ExampleSources said %v", err)
 	}
 }
 
@@ -197,8 +197,8 @@ func TestOnlyRealExamplesCount(t *testing.T) {
 		!strings.Contains(err.Error(), "not in the tests") {
 		t.Errorf("Check said %v", err)
 	}
-	if shown, err := verb.Shown(source, made); err == nil {
-		t.Errorf("Shown showed %q", shown)
+	if shown, err := verb.ExampleSources(source); err != nil || shown["ExampleWithArgs"] != "" {
+		t.Errorf("ExampleSources showed %q", shown)
 	}
 }
 
@@ -225,12 +225,9 @@ func TestCheckRefusesAnExampleThatCanDrift(t *testing.T) {
 			t.Errorf("%s: Check said %v, want %q", name, err, says)
 		}
 	}
-	missing, err := verb.New("foo", 'f', "h", "p", "ExampleMissing", readsOnly)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if shown, err := verb.Shown(source, missing); err == nil {
-		t.Errorf("Shown showed a missing example as %q", shown)
+	shown, err := verb.ExampleSources(source)
+	if err != nil || shown["ExampleMissing"] != "" || shown["ExampleUnheld"] != "" {
+		t.Fatal(shown, err)
 	}
 }
 
@@ -251,15 +248,49 @@ func TestCheckRefusesTwoOfOne(t *testing.T) {
 	}
 }
 
-// Shown is the example as it is written, the whole function, for the
+// ExampleSources is the example as it is written, the whole function, for the
 // code window in visualdocs.
-func TestShownIsTheExampleAsWritten(t *testing.T) {
-	shown, err := verb.Shown(source, declared(t))
+func TestExampleSourcesIsTheExampleAsWritten(t *testing.T) {
+	examples, err := verb.ExampleSources(source)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := "func ExampleFooBar() {\n\tfmt.Println(\"foo\")\n\t// Output: foo\n}"
-	if shown != want {
+	if shown := examples["ExampleFooBar"]; shown != want {
 		t.Errorf("shown:\n%s\nwant:\n%s", shown, want)
+	}
+}
+
+func TestZeroValueShortIsThePublicNoShortDefault(t *testing.T) {
+	var short verb.Short
+	command, err := verb.New("run", short, "run", "# run", "Example_run", readsOnly)
+	if err != nil || command.Short() != "" {
+		t.Fatal(command, err)
+	}
+	flag, err := verb.NewFlag(verb.Unlimited, "output", short, "output")
+	if err != nil || flag.Short() != "" {
+		t.Fatal(flag, err)
+	}
+}
+
+// Two declarations may both omit their short name. Giving them the same
+// explicit short name must still fail when their long names differ.
+func TestIndependentVerbsMayBothOmitShort(t *testing.T) {
+	for _, short := range []verb.Short{verb.NoShort, 'x'} {
+		first, err := verb.New("first", short, "first", "# first", "ExampleFooBar", readsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		second, err := verb.New("second", short, "second", "# second", "ExampleFooBar", readsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = verb.Check(source, first, second)
+		if short == verb.NoShort && err != nil {
+			t.Fatal(err)
+		}
+		if short != verb.NoShort && (err == nil || !strings.Contains(err.Error(), "two verbs have -x")) {
+			t.Fatalf("duplicate explicit short: %v", err)
+		}
 	}
 }

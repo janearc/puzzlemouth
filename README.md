@@ -23,7 +23,7 @@ improved documentation:
 - support for `visualdocs`, which is a nice little wrapper for docs that let
   you specify "pages" with code examples for everything in a package
 - support for `--long-args` and `-sh -or -t -args` with rendered help for each
-- support for `--agent-help` and `--help-claude` which allows agents to
+- one `--agent-help` page (also accepts the old spelling `--help-claude`) so agents can
   understand the tool they're working with
 
 - provenance (who built this)
@@ -34,7 +34,7 @@ can just build stuff without these. because i require all tooling on my
 machine to include pzm, all tooling on my machine has these features from the
 start. the rest is managed by `game` and vetted by `shuriken` and `okapi`.
 
-this means that all tooling and products i build meat a minimum bar for the
+this means that all tooling and products i build meet a minimum bar for the
 functions i want in code quality and functionality, without having to ask an
 agent to go back and *please, yes, i do mean add that before you push to main,
 yes, i know, please do add that, thanks, i know, okay thanks, yes please do
@@ -62,7 +62,14 @@ call. pzm refuses a tool declared wrong. cobra parses underneath, hidden.
     doc/why.md      what each part is for, and the API in brief
     doc/verbs.md    the design: what a verb declares, what pzm gives
     doc/facts.md    what a verb does to the machine, and --dry-run
-    doc/flags.md    flags: the three kinds, how they mix, what is refused
+    doc/flags.md    flag kinds, argument order and refused declarations
     doc/bare.md     what a tool does when called with nothing after it
     doc/settings.md pzm's own file, ~/.config/pzm/config; never a tool's
+    doc/testing.md  mocks, unit isolation and native integration checks
+    doc/share.md    CPU pacing and measured enforcement for heavy verbs
     doc/yaml.md     YAML input and bundled JSON Schema
+    doc/output.md   structured records, exact payloads and assistive modes
+    doc/services.md daemon lifecycle and local control commands
+
+Existing consumers can find the API changes and their replacements in the
+[RC migration guide](doc/migrating-rc-v0.1.5.md).

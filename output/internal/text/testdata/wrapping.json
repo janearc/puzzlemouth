@@ -1,0 +1,17 @@
+[
+  {"text":"日本語\nabc def","columns":4,"want":"日本\n語\nabc\ndef"},
+  {"text":"👨‍👩‍👦X","columns":2,"want":"👨‍👩‍👦\nX"},
+  {"text":"","columns":1,"want":""},
+  {"text":"abc","columns":0,"want":"abc"},
+  {"text":" A  B","columns":8,"want":" A  B"},
+  {"text":"a  bb","columns":3,"want":"a\nbb"},
+  {"text":"  abc","columns":2,"want":"  \nab\nc"},
+  {"text":"abc\n\ndef","columns":2,"want":"ab\nc\n\nde\nf"},
+  {"text":"áb","columns":1,"want":"á\nb"},
+  {"text":"a  ","columns":3,"want":"a  "},
+  {"text":"a","columns":1,"want":"a"},
+  {"text":"     a","columns":2,"want":"  \n  \n a"},
+  {"text":"界","columns":1,"want":"界"},
+  {"text":"界a","columns":1,"want":"界\na"},
+  {"text":"界​a","columns":1,"want":"界​\na"}
+]

@@ -11,12 +11,11 @@ import (
 	"io"
 	"io/fs"
 	"strconv"
+	"strings"
 )
 
-// sample is one example function in a command's tests. held is whether
-// go test compares what it prints, and dry whether it runs something dry.
-// code is the function as it is written. left is the file it is in when
-// go test does not compile that file here, and nothing when it does.
+// sample records the example source, its output and dry-run checks, and any
+// filename excluded from the current build.
 type sample struct {
 	held bool
 	dry  bool
@@ -27,15 +26,10 @@ type sample struct {
 // samples are a command's example functions, by function name.
 type samples map[string]sample
 
-// Check is what a command's tests call, with the command's own test
-// files. It holds every verb to an example that is there and prints what
-// it claims, so go test runs it and compares the output. It also refuses
-// two verbs that share a name or a short flag.
-//
-// Any example in a file go test leaves out on this build does not count.
-//
-// The dry-run check for a verb that writes is syntactic. It wants a call
-// in the example given "--dry-run" and does not see what that call runs.
+// Check verifies that each verb names an example with checked output in a
+// test file built on this platform. It also rejects duplicate command names
+// and short flags. For a writing verb, its example must pass "--dry-run" to
+// a call. Go executes the examples during go test.
 func Check(source fs.FS, verbs ...*Verb) error {
 	found, err := read(source)
 	if err != nil {
@@ -61,8 +55,7 @@ func Check(source fs.FS, verbs ...*Verb) error {
 	return errors.Join(refused...)
 }
 
-// holds is nothing when a verb's example is in the tests and holds its
-// output, and otherwise why not.
+// holds checks the example's output and the dry-run requirement for writing verbs.
 func (found samples) holds(made *Verb) error {
 	each, err := found.of(made)
 	if err != nil {
@@ -121,15 +114,17 @@ func (search *dryStrings) visit(node ast.Node) bool {
 	case *ast.FuncLit:
 		return false
 	case *ast.BasicLit:
-		text, err := strconv.Unquote(each.Value)
-		search.found = search.found || each.Kind == token.STRING &&
-			err == nil && text == "--dry-run"
+		if each.Kind == token.STRING {
+			text, _ := strconv.Unquote(each.Value)
+			if text == "--dry-run" {
+				search.found = true
+			}
+		}
 	}
 	return !search.found
 }
 
-// of is a verb's example, or why it cannot be checked or shown. It is
-// not in the tests. Or its file is one go test leaves out.
+// of finds a sample for a verb or explains why it can't be shown.
 func (found samples) of(made *Verb) (*sample, error) {
 	each, there := found[string(made.example)]
 	switch {
@@ -144,29 +139,18 @@ func (found samples) of(made *Verb) (*sample, error) {
 	return &each, nil
 }
 
-// Shown is the whole function of a verb's example, as written in the
-// source, for the code window in visualdocs.
-func Shown(source fs.FS, made *Verb) (string, error) {
-	found, err := read(source)
-	if err != nil {
-		return "", err
-	}
-	each, err := found.of(made)
-	if err != nil {
-		return "", err
-	}
-	return each.code, nil
-}
-
-// read is the example functions in every _test.go file at the top of
-// source, found the way go test finds them. fs.Glob fails only on a
-// malformed pattern. This one is a constant, so its error is nought.
-//
-// Examples in a file go test leaves out are marked, since they never run.
+// read indexes the top-level Go test examples and marks excluded files.
 func read(source fs.FS) (samples, error) {
-	names, _ := fs.Glob(source, "*_test.go")
+	entries, err := fs.ReadDir(source, ".")
+	if err != nil {
+		return nil, err
+	}
 	found := samples{}
-	for _, name := range names {
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, "_test.go") {
+			continue
+		}
 		raw, err := fs.ReadFile(source, name)
 		if err != nil {
 			return nil, err
@@ -245,4 +229,19 @@ func (found samples) add(name string, raw []byte, compiled bool) error {
 		found[key] = each
 	}
 	return nil
+}
+
+// ExampleSources reads runnable examples once for a generated manual.
+func ExampleSources(source fs.FS) (map[string]string, error) {
+	found, err := read(source)
+	if err != nil {
+		return nil, err
+	}
+	code := map[string]string{}
+	for name, example := range found {
+		if example.held && example.left == "" {
+			code[name] = example.code
+		}
+	}
+	return code, nil
 }

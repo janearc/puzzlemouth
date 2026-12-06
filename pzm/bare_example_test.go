@@ -2,7 +2,6 @@ package pzm_test
 
 import (
 	"fmt"
-	"io"
 	"os"
 
 	"github.com/janearc/puzzlemouth/pzm"
@@ -20,16 +19,15 @@ func look(call pzm.Call) error {
 // with nothing after it. --help still prints its help, and says so.
 func Example_look() {
 	tool := pzm.New("peek", "looks without touching", "", "", "", "")
-	// as at a terminal, which a test's output never is
-	tool.AtTerminal(func(io.Reader, io.Writer) bool { return true })
 	page := verb.Page("# look\n\nsays what is there.")
 	facts := verb.NewFacts(verb.WritesNothing, verb.LeavesAlone,
 		verb.ThisMachine, verb.NoOne, verb.Light)
 	tool.Verb("look", verb.NoShort, "says what is there", page, "Example_look", facts,
 		look)
 	tool.Bare("look")
-	tool.Run(nil, os.Stdout, os.Stderr)
-	tool.Run([]string{"--help"}, os.Stdout, os.Stderr)
+	in := pzm.NewInvocation(nil, os.Stdout, os.Stderr).WithTerminal(true)
+	tool.Invoke(nil, in)
+	tool.Invoke([]string{"--help"}, in)
 	// Output:
 	// nothing out of place
 	// peek: looks without touching
@@ -40,4 +38,5 @@ func Example_look() {
 	// peek with nothing after it, at a terminal, is peek look
 	// --help for this, --agent-help for the same, for an agent
 	// --age and --who for which build this is, and who made it
+	// --output-mode human|agent|assistive or --assistive-output for presentation
 }

@@ -1,12 +1,11 @@
 package numbers_test
 
 import (
-	"reflect"
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/janearc/puzzlemouth/numbers"
-	"github.com/janearc/puzzlemouth/yamlfile"
 )
 
 // threeBad is a file of three entries, each with a different fault, and
@@ -31,34 +30,27 @@ const threeBad = `numbers:
     kind: picked
 `
 
-// Number and Source are the types the file is read into. Read the file
-// with the YAML reader straight into a list of them and the result is
-// what numbers.Read returns, so nothing is copied from one type to
-// another.
-func TestNumberAndSourceAreFilledStraightFromTheFile(t *testing.T) {
-	var file struct {
-		Numbers numbers.Numbers `yaml:"numbers"`
-	}
-	if err := yamlfile.Read("sound.yaml", []byte(sound), &file); err != nil {
+// Re-reading keeps each result independent even when both files use the same keys.
+func TestFilesOwnTheirMeasuredSources(t *testing.T) {
+	first, err := numbers.Read("first.yaml", []byte(sound))
+	if err != nil {
 		t.Fatal(err)
 	}
-	want := numbers.Numbers{
-		{Name: "continuous-speed", Value: 6.84, Unit: "m s-1 m-1/2",
-			Says: "the centreline speed over the root of the height",
-			Kind: numbers.Measured,
-			From: &numbers.Source{Key: "nbsir-79-1910", Page: 35,
-				Where: "table 1, pdf page 35, row v/z^1/2, weighted average",
-				Text:  "6.84"}},
-		{Name: "deepest", Value: 2,
-			Says: "how many calls may stand inside one another",
-			Kind: numbers.Picked, By: "ada, 2026-10-18"},
+	updated := strings.ReplaceAll(sound, "value: 6.84", "value: 7.04")
+	second, err := numbers.Read("second.yaml", []byte(updated))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(file.Numbers, want) {
-		t.Errorf("filled from the file:\n got %+v\nwant %+v", file.Numbers, want)
+	original, err := first.Get("continuous-speed")
+	if err != nil {
+		t.Fatal(err)
 	}
-	read, err := numbers.Read("sound.yaml", []byte(sound))
-	if err != nil || !reflect.DeepEqual(read, want) {
-		t.Errorf("numbers.Read:\n got %+v, %v\nwant %+v", read, err, want)
+	changed, err := second.Get("continuous-speed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(original.Value()) != "6.84" || fmt.Sprint(changed.Value()) != "7.04" || original.From() == changed.From() {
+		t.Fatal("files share a number or its source")
 	}
 }
 
@@ -103,21 +95,23 @@ func TestEachKindOfRefusalIsReportedInOneFile(t *testing.T) {
 
 // Anti-test: the file name is on the joined error once, not on each
 // refusal.
+const singleFileName = 1 // Defined by the diagnostic header shared by all entries.
+
 func TestTheFileNameIsOnTheErrorOnce(t *testing.T) {
 	_, err := numbers.Read("bad.yaml", []byte(threeBad))
 	if err == nil {
 		t.Fatal("a file of three bad entries was taken")
 	}
-	if got := strings.Count(err.Error(), "bad.yaml"); got != 1 {
+	if got := strings.Count(err.Error(), "bad.yaml"); got != singleFileName {
 		t.Errorf("the file is named %d times, not once: %v", got, err)
 	}
 }
 
-// Anti-test: a refusal from the YAML reader is in the same error as
-// Read's own, with its line. The file name is still there once.
-func TestAReaderRefusalAndReadsOwnAreReportedTogether(t *testing.T) {
-	file := strings.Replace(threeBad, "    says: nothing wrong\n",
-		"    says: nothing wrong\n    colour: red\n", 1)
+// An unreadable YAML field stops the read before domain validation. It keeps
+// its source line and names the file once.
+func TestYAMLRefusalStopsEntryValidation(t *testing.T) {
+	file := strings.ReplaceAll(threeBad, "    says: nothing wrong\n",
+		"    says: nothing wrong\n    colour: red\n")
 	read, err := numbers.Read("bad.yaml", []byte(file))
 	if err == nil || read != nil {
 		t.Fatalf("taken: %+v, %v", read, err)
@@ -126,8 +120,13 @@ func TestAReaderRefusalAndReadsOwnAreReportedTogether(t *testing.T) {
 		!strings.Contains(err.Error(), "colour") {
 		t.Errorf("the unknown key is not at its line: %v", err)
 	}
-	if got := strings.Count(err.Error(), "bad.yaml"); got != 1 {
+	if got := strings.Count(err.Error(), "bad.yaml"); got != singleFileName {
 		t.Errorf("the file is named %d times, not once: %v", got, err)
+	}
+	for _, name := range []string{"guessed:", "unsourced:", "unpicked:"} {
+		if strings.Contains(err.Error(), name) {
+			t.Errorf("validated entries after YAML refusal: %v", err)
+		}
 	}
 }
 
@@ -136,8 +135,16 @@ func TestAReaderRefusalAndReadsOwnAreReportedTogether(t *testing.T) {
 func TestAFileWithNoNumbersIsNoRefusal(t *testing.T) {
 	for _, empty := range []string{"", "numbers: []\n", "# nothing\n"} {
 		read, err := numbers.Read("empty.yaml", []byte(empty))
-		if err != nil || len(read) != 0 {
+		if err != nil || read != nil {
 			t.Errorf("%q: %+v, %v", empty, read, err)
 		}
+	}
+}
+
+func TestUnnamedEntriesReportTheirOneBasedPosition(t *testing.T) {
+	_, err := numbers.Read("unnamed.yaml", []byte("numbers:\n  - {}\n  - {}\n"))
+	want := "unnamed.yaml:\n  entry 1: a number has no name\n  entry 2: a number has no name"
+	if err == nil || err.Error() != want {
+		t.Fatalf("got %v, want %q", err, want)
 	}
 }

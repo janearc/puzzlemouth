@@ -92,10 +92,13 @@ the real output is one line each. they are folded here to fit the page.
 `--help` for a verb shows its help line and its flags, `--dry-run` among
 them. it does not show the facts.
 
-## not yet
+## CPU shares
 
-`--share` from a verb's Load is not built, and neither is the idler
-behind it. doc/verbs.md says how they will work.
+A verb declared with `verb.FullCPU` or `verb.FullGPU` accepts `--share`.
+Get the budget from `call.Share()` and give each CPU worker its own idler.
+Call `Begin` before a unit of work and `Idle` after it. Supply a representative
+workload to `tool.Examples` so the test measures CPU use through the real
+handler. GPU use needs separate measurement. See [CPU pacing](share.md).
 
 ## examples
 

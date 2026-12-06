@@ -65,7 +65,7 @@ func holds(sample, lines []string) bool {
 	if len(run) == none {
 		return false
 	}
-	for start := 0; start+len(run) <= len(lines); start++ {
+	for start := none; start+len(run) <= len(lines); start++ {
 		if strings.Join(lines[start:start+len(run)], "\n") ==
 			strings.Join(run, "\n") {
 			return true
@@ -123,8 +123,10 @@ func refusals(t *testing.T) map[string]string {
 // for word, and nothing runs.
 func TestTheRefusalsOnThePageAreTheTools(t *testing.T) {
 	said := refusals(t)
-	if len(said) < 5 {
-		t.Fatalf("doc/flags.md shows %d refusals", len(said))
+	for _, scenario := range []string{"hi hello --bogus", "hi hello --name", "hi hello --loud=yes", "hi hello -l --loud", "hi hello --to ada,,bo"} {
+		if _, ok := said[scenario]; !ok {
+			t.Errorf("doc/flags.md omits %q", scenario)
+		}
 	}
 	for call, want := range said {
 		tool := pzm.New("hi", "says hello", "", "", "", "")
@@ -134,7 +136,7 @@ func TestTheRefusalsOnThePageAreTheTools(t *testing.T) {
 			pzm.Value("name", 'n', "who to say hello to"),
 			pzm.List("to", verb.NoShort, "everyone to say hello to"))
 		var out, errs strings.Builder
-		code := tool.Run(strings.Fields(call)[1:], &out, &errs)
+		code := tool.Run(strings.Fields(call)[one:], &out, &errs)
 		if code != exitRefused || out.String() != "" || errs.String() != want+"\n" {
 			t.Errorf("%s: code %d, out %q, errs %q, page %q", call, code,
 				out.String(), errs.String(), want)
@@ -148,7 +150,7 @@ func TestTheRefusalsOnThePageAreTheTools(t *testing.T) {
 func TestTheDocsSamplesRun(t *testing.T) {
 	var raw []byte
 	for _, file := range []string{"flag_example_test.go",
-		"dryrun_example_test.go", "bare_example_test.go"} {
+		"dryrun_example_test.go", "bare_example_test.go", "command_example_test.go"} {
 		each, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
@@ -157,6 +159,7 @@ func TestTheDocsSamplesRun(t *testing.T) {
 	}
 	for path, example := range map[string]string{
 		"../README.md":    "Example_hello",
+		"../doc/verbs.md": "Example_command",
 		"../doc/flags.md": "Example_helloFlags",
 		"../doc/facts.md": "Example_tidy",
 		"../doc/bare.md":  "Example_look",
@@ -180,7 +183,7 @@ func TestTheDocsSamplesRun(t *testing.T) {
 	// facts.md's sample is about its last line, the dry run. holds lets
 	// a run of lines stop short, so the end is held here
 	blocks := samples(t, "../doc/facts.md")
-	if len(blocks) == none || !strings.Contains(lastLine(blocks[0]),
+	if len(blocks) == none || !strings.Contains(lastLine(blocks[firstWord]),
 		`"--dry-run"`) {
 		t.Errorf("doc/facts.md's sample does not end on its dry run")
 	}
@@ -188,7 +191,7 @@ func TestTheDocsSamplesRun(t *testing.T) {
 
 // lastLine is a sample's last line with anything on it.
 func lastLine(sample []string) string {
-	for at := len(sample) - 1; at >= 0; at-- {
+	for at := len(sample) - one; at >= none; at-- {
 		if strings.TrimSpace(sample[at]) != "" {
 			return sample[at]
 		}

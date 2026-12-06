@@ -9,10 +9,13 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"hash"
+	"io"
 	"os"
 	"strings"
 
 	"github.com/janearc/puzzlemouth/config"
+	"golang.org/x/crypto/cryptobyte"
 )
 
 // namespace is the purpose a build signature is made for, so a signature
@@ -21,32 +24,36 @@ import (
 //	ssh-keygen -Y sign -n build -f KEY bin/NAME
 const namespace = "build"
 
-// Signers are the keys whose signatures Signer accepts, by name. The zero
-// value vouches for nobody. A key is added from the line an authorized_keys
-// file would hold.
-type Signers struct{ keys map[string]string }
-
-// Signer is one line of pzm's config, "signer NAME :: KEY": a person
-// whose signature on a build --who vouches for. Config fills it, and
-// Signers.Add vouches for it. Its fields are plain, as it is only read.
-type Signer struct {
-	// Name is who the key belongs to.
-	Name string
-	// Key is the line an authorized_keys file would hold.
-	Key string
-	// At is the line of the config it was read from.
-	At int
+// Signers indexes the public keys trusted to verify builds. Its zero value trusts no keys.
+type Signers struct {
+	names map[string]struct{}
+	byKey map[string]knownSigner
 }
 
-// SetLine reads a signer from the line of the config: one word, the
-// name, and the key as the tail. It refuses a key that is not an
-// ed25519 public key.
+type knownSigner struct {
+	name   string
+	public [ed25519.PublicKeySize]byte
+}
+
+var _ config.LineSetter = (*Signer)(nil)
+
+// Signer holds the name and key from one "signer NAME :: KEY" config line.
+type Signer struct {
+	name, wire string
+	public     [ed25519.PublicKeySize]byte
+	at         int
+}
+
+// LineNumber identifies the config line when a signer's key conflicts.
+func (signer Signer) LineNumber() int { return signer.at }
+
+// SetLine reads the signer's name and validates the Ed25519 public key in the tail.
 func (signer *Signer) SetLine(line config.Line) error {
-	if err := keyRefusal(line.Tail); err != nil {
+	wire, public, err := parseKey(line.Tail())
+	if err != nil {
 		return err
 	}
-	signer.Name, signer.Key, signer.At = line.Words[nameWord], line.Tail,
-		line.At
+	*signer = Signer{name: line.Words()[nameWord], wire: string(wire), public: [ed25519.PublicKeySize]byte(public), at: line.At()}
 	return nil
 }
 
@@ -54,62 +61,55 @@ func (signer *Signer) SetLine(line config.Line) error {
 // defined: a signer line takes one.
 const nameWord = 0
 
-// keyRefusal is why a line is not an ed25519 public key, or nothing.
-func keyRefusal(line string) error {
+// parseKey validates the SSH key and returns its wire form and public key.
+func parseKey(line string) ([]byte, ed25519.PublicKey, error) {
 	parts := strings.Fields(line)
 	if len(parts) < pairFields || parts[kindField] != "ssh-ed25519" {
-		return fmt.Errorf("%q is not an ssh-ed25519 key line", line)
+		return nil, nil, fmt.Errorf("%q is not an ssh-ed25519 key line", line)
 	}
 	wire, err := base64.StdEncoding.DecodeString(parts[dataField])
 	if err != nil {
-		return errors.New("the key is not base64")
+		return nil, nil, errors.New("the key is not base64")
 	}
 	kind, key, err := pair(wire)
 	if err != nil || kind != "ssh-ed25519" ||
 		len(key) != ed25519.PublicKeySize {
-		return errors.New("the key is not an ed25519 public key")
+		return nil, nil, errors.New("the key is not an ed25519 public key")
 	}
-	return nil
+	return wire, key, nil
 }
 
-// Add vouches for the key on line under name. It refuses a name already
-// vouched for, and a line that is not an ed25519 public key; the refusal
-// names the signer.
-func (vouched *Signers) Add(name, line string) error {
-	if _, twice := vouched.keys[name]; twice {
+// Vouch registers the parsed key under its configured name.
+func (signer Signer) Vouch(vouched *Signers) error {
+	if signer.wire == "" {
+		return errors.New("signer has no configured public key")
+	}
+	name := signer.name
+	if _, twice := vouched.names[name]; twice {
 		return fmt.Errorf("signer %s is set twice", name)
 	}
-	if err := keyRefusal(line); err != nil {
-		return fmt.Errorf("signer %s: %w", name, err)
+	if vouched.names == nil {
+		vouched.names = map[string]struct{}{}
+		vouched.byKey = map[string]knownSigner{}
 	}
-	if vouched.keys == nil {
-		vouched.keys = map[string]string{}
+	if prev, ok := vouched.byKey[signer.wire]; ok {
+		return fmt.Errorf("signer %s uses the same key as %s", name, prev.name)
 	}
-	vouched.keys[name] = line
+	vouched.byKey[signer.wire] = knownSigner{name, signer.public}
+	vouched.names[name] = struct{}{}
 	return nil
 }
 
 // Any is whether anyone is vouched for.
-func (vouched Signers) Any() bool { return len(vouched.keys) > nothing }
+func (vouched Signers) Any() bool { return len(vouched.names) > nothing }
 
-// SignedBy says who signed the file at path. It reads the signature
-// beside it in path+".sig". No signature is "" and no error.
-//
-// Any signature that does not verify is an error. So is one that a key
-// outside vouched made, and so is any signature when nobody is vouched
-// for.
-//
-// A path that is empty names no file, so no one signed it.
+// SignedBy verifies path+".sig" against the trusted keys and returns the signer’s name.
+// An empty path or a missing signature returns an empty name and no error.
+// An existing signature must verify, including when the trust set is empty.
 func SignedBy(path string, vouched Signers) (string, error) {
 	if path == "" {
 		return "", nil
 	}
-	return signerAmong(path, vouched.keys)
-}
-
-// signerAmong is SignedBy with the known keys passed in, so a test can use
-// keys of its own.
-func signerAmong(path string, known map[string]string) (string, error) {
 	armour, err := os.ReadFile(path + ".sig")
 	if errors.Is(err, os.ErrNotExist) {
 		return "", nil
@@ -125,24 +125,25 @@ func signerAmong(path string, known map[string]string) (string, error) {
 		return "", fmt.Errorf("%s.sig was made for %q, not for a build",
 			path, sig.namespace)
 	}
-	name, key, err := whoseKey(sig.key, known)
-	if err != nil {
-		return "", fmt.Errorf("%s.sig: %w", path, err)
+	signer, ok := vouched.byKey[string(sig.key)]
+	if !ok {
+		return "", fmt.Errorf("%s.sig: signed by a key puzzlemouth does not know", path)
 	}
-	body, err := os.ReadFile(path)
+	body, err := os.Open(path)
 	if err != nil {
 		return "", err
 	}
+	defer body.Close()
 	digest, err := digestOf(body, string(sig.hash))
 	if err != nil {
 		return "", fmt.Errorf("%s.sig: %w", path, err)
 	}
-	if !ed25519.Verify(key, sig.signedData(digest), sig.blob) {
+	if !ed25519.Verify(signer.public[:], sig.signedData(digest), sig.blob) {
 		return "", fmt.Errorf("%s.sig does not match %s: the file "+
 			"changed after it was signed, or the signature is "+
 			"damaged", path, path)
 	}
-	return name, nil
+	return signer.name, nil
 }
 
 // signature is an ssh signature, the format ssh-keygen -Y sign writes.
@@ -163,18 +164,6 @@ const (
 	lengthBytes = 4
 	// signatureVersion is the one signature version there is. It's defined.
 	signatureVersion = 1
-	// signatureFields is how many strings follow the version. It's defined.
-	signatureFields = 5
-	// keyField is the place of the public key among them. It's defined.
-	keyField = 0
-	// namespaceField is the place of the namespace. It's defined.
-	namespaceField = 1
-	// reservedField is the place of the reserved string. It's defined.
-	reservedField = 2
-	// hashField is the place of the hash's name. It's defined.
-	hashField = 3
-	// blobField is the place of the signature itself. It's defined.
-	blobField = 4
 	// pairFields is how many strings make a key or a signature. It's
 	// defined.
 	pairFields = 2
@@ -206,23 +195,21 @@ func parseSignature(armour []byte) (*signature, error) {
 		return nil, errors.New("an ssh signature of an " +
 			"unknown version")
 	}
-	fields, err := fieldsOf(rest[lengthBytes:], signatureFields)
-	if err != nil {
+	var sig signature
+	var encoded []byte
+	if err := readFields(rest[lengthBytes:], &sig.key, &sig.namespace, &sig.reserved, &sig.hash, &encoded); err != nil {
 		return nil, err
 	}
-	kind, blob, err := pair(fields[blobField])
+	kind, blob, err := pair(encoded)
 	if err != nil || kind != "ssh-ed25519" {
 		return nil, errors.New("not an ed25519 signature")
 	}
-	return &signature{key: fields[keyField],
-		namespace: fields[namespaceField],
-		reserved:  fields[reservedField], hash: fields[hashField],
-		blob: blob}, nil
+	sig.blob = blob
+	return &sig, nil
 }
 
-// signedData is what the key actually signed. It is the magic then the
-// namespace then the reserved field then the hash's name then the file's
-// digest.
+// signedData constructs the OpenSSH signature payload from its magic, namespace,
+// reserved field, hash algorithm and file digest.
 func (sig signature) signedData(digest []byte) []byte {
 	out := []byte(magic)
 	for _, part := range [][]byte{sig.namespace, sig.reserved, sig.hash,
@@ -234,73 +221,41 @@ func (sig signature) signedData(digest []byte) []byte {
 	return out
 }
 
-// digestOf hashes the signed file the way the signature says it was
-// hashed.
-func digestOf(body []byte, hash string) ([]byte, error) {
-	switch hash {
-	case "sha512":
-		sum := sha512.Sum512(body)
-		return sum[:], nil
+// digestOf hashes a file using the algorithm specified in the signature.
+func digestOf(body io.Reader, algorithm string) ([]byte, error) {
+	var digest hash.Hash
+	switch algorithm {
 	case "sha256":
-		sum := sha256.Sum256(body)
-		return sum[:], nil
+		digest = sha256.New()
+	case "sha512":
+		digest = sha512.New()
+	default:
+		return nil, fmt.Errorf("signed with %q, which is neither sha256 nor sha512", algorithm)
 	}
-	return nil, fmt.Errorf("signed with %q, which is neither sha256 "+
-		"nor sha512", hash)
+	if _, err := io.Copy(digest, body); err != nil {
+		return nil, err
+	}
+	return digest.Sum(nil), nil
 }
 
-// whoseKey finds the name in known whose key made the signature, and
-// returns that key ready to verify with.
-func whoseKey(wire []byte, known map[string]string) (string,
-	ed25519.PublicKey, error) {
-	for name, line := range known {
-		parts := strings.Fields(line)
-		if len(parts) < pairFields {
-			continue
-		}
-		ours, err := base64.StdEncoding.DecodeString(parts[dataField])
-		if err != nil || !bytes.Equal(ours, wire) {
-			continue
-		}
-		kind, key, err := pair(wire)
-		if err != nil || kind != "ssh-ed25519" ||
-			len(key) != ed25519.PublicKeySize {
-			return "", nil, errors.New(
-				"signed by a key that is not ed25519")
-		}
-		return name, ed25519.PublicKey(key), nil
-	}
-	return "", nil, errors.New("signed by a key puzzlemouth does not know")
-}
-
-// pair reads the two ssh strings that make a key or a signature. They
-// are its kind, such as "ssh-ed25519", and its bytes.
+// pair reads the kind and bytes of an ssh key or signature.
 func pair(wire []byte) (string, []byte, error) {
-	both, err := fieldsOf(wire, pairFields)
-	if err != nil {
-		return "", nil, err
-	}
-	return string(both[kindField]), both[dataField], nil
+	var kind, data []byte
+	err := readFields(wire, &kind, &data)
+	return string(kind), data, err
 }
 
-// fieldsOf reads count ssh strings. Each is a four-byte length then that
-// many bytes. It refuses anything left over after them.
-func fieldsOf(data []byte, count int) ([][]byte, error) {
-	var out [][]byte
-	for range count {
-		if len(data) < lengthBytes {
-			return nil, errors.New("an ssh signature cut short")
+// readFields consumes one length-prefixed SSH string for each destination.
+func readFields(raw []byte, destinations ...*[]byte) error {
+	wire := cryptobyte.String(raw)
+	for _, field := range destinations {
+		var size uint32
+		if !wire.ReadUint32(&size) || !wire.ReadBytes(field, int(size)) {
+			return errors.New("an ssh signature cut short")
 		}
-		size := binary.BigEndian.Uint32(data)
-		data = data[lengthBytes:]
-		if uint64(len(data)) < uint64(size) {
-			return nil, errors.New("an ssh signature cut short")
-		}
-		out = append(out, data[:size])
-		data = data[size:]
 	}
-	if len(data) != nothing {
-		return nil, errors.New("an ssh signature with bytes left over")
+	if !wire.Empty() {
+		return errors.New("an ssh signature with bytes left over")
 	}
-	return out, nil
+	return nil
 }

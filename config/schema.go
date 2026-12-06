@@ -3,55 +3,63 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
-	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/janearc/puzzlemouth/internal/naming"
 )
 
-// Setting is one key a Schema allows, as Settings returns it. It is only
-// read, so its fields are plain.
+// Setting describes one permitted key in a declared config schema.
 type Setting struct {
-	// Key is the key, as tagged.
-	Key string
-	// Words is the range as tagged: "1", "2-3" or "1+".
-	Words string
-	// Help is the help line, as tagged.
-	Help string
-	// Tail is whether the line takes a tail after " :: ".
-	Tail bool
-	// Block is whether the key opens a block.
-	Block bool
-	// In is, for a block, the settings its indented lines may set, in
-	// field order. For any other key it is nil.
-	In []Setting
+	key, words, help string
+	tail, block      bool
+	in               []Setting
 }
 
-// Line is one line of the file, handed to a field type that means more
-// than its words. It is passed in and never returned, so its fields are
-// plain.
+// Key is the spelling accepted in the file.
+func (setting Setting) Key() string { return setting.key }
+
+// Words is the declared word count or range.
+func (setting Setting) Words() string { return setting.words }
+
+// Help is the description supplied by the tool author.
+func (setting Setting) Help() string { return setting.help }
+
+// Tail reports whether the key accepts text after the double colon.
+func (setting Setting) Tail() bool { return setting.tail }
+
+// Block reports whether the key opens an indented block.
+func (setting Setting) Block() bool { return setting.block }
+
+// In returns the block's child keys in declaration order.
+func (setting Setting) In() []Setting { return slices.Clone(setting.in) }
+
+// Line is the config input delivered to a custom SetLine method.
+// Its contents can be retained after the method returns.
 type Line struct {
-	// Words are the words after the key, before any tail. For the line
-	// that opens a block they are the words after the block's key.
-	Words []string
-	// Tail is what follows " :: ", trimmed, when the key takes a tail.
-	// It is empty for a key that takes none.
-	Tail string
-	// At is the line in the file, counted from one.
-	At int
+	text, tail string
+	at         int
 }
 
-// LineSetter is implemented by a field's type to read a line itself.
-// SetLine is called once for each line of the key, in file order. For a
-// slice field it is called on a fresh element, which is then added.
-//
-// An error it returns is reported as name:line: key: why, with the rest
-// of the file's errors.
+// Words splits the argument text into the words following the key.
+func (line Line) Words() []string { return strings.Fields(line.text) }
+
+// Tail is the trimmed text following a double colon.
+func (line Line) Tail() string { return line.tail }
+
+// At is the line number in the config file, starting at one.
+func (line Line) At() int { return line.at }
+
+// LineSetter reads one config line at a time, in file order. For a slice,
+// each line goes to a fresh element. The reader reports setter errors with
+// the file name, line number and key.
 type LineSetter interface{ SetLine(Line) error }
 
-// Schema is what a file of type File may say. NewSchema makes it, once,
-// from File's fields and their tags. The zero Schema allows no key, so
-// it refuses every line of any file.
+// Schema defines allowed keys for a file. NewSchema makes it from
+// a file's fields and tags. The zero value allows no keys.
 type Schema[File any] struct {
 	keys     []key
 	settings []Setting
@@ -61,8 +69,9 @@ type Schema[File any] struct {
 type shape int
 
 const (
+	_ shape = iota // zero is an undeclared shape
 	// single is a key on one line at most.
-	single shape = iota + 1
+	single
 	// many is a key on any number of lines, one element each.
 	many
 	// block is a key whose line opens a block of indented lines.
@@ -73,8 +82,9 @@ const (
 type kind int
 
 const (
+	_ kind = iota // zero is an undeclared kind
 	// asString is a string, from one word or the words joined.
-	asString kind = iota + 1
+	asString
 	// asInt is an int, from exactly one word.
 	asInt
 	// asWords is a []string, the words themselves.
@@ -83,26 +93,24 @@ const (
 	asSetter
 )
 
-// key is one key of a file, or of a block, as its field declares it.
+// key is one key of a file or block, as declared by its field.
 type key struct {
 	name  string
 	field int
 	// goName is the field's name, for the declaration's refusals.
 	goName string
 	words  string
-	// least and most are the words the key takes. A most of noMost is
-	// any number.
+	// least and most bound every representable word count.
 	least, most int
 	tail        bool
 	shape       shape
 	kind        kind
 	help        string
-	// element is, for a block, what its lines are read into.
+	// element is what the block's lines are read into.
 	element *element
 }
 
-// element is a block: the keys its indented lines set, and the field,
-// if any, that its opening line is read into.
+// element describes a block's opening field and its indented keys.
 type element struct {
 	keys    []key
 	opening *key
@@ -111,9 +119,6 @@ type element struct {
 const (
 	// none is the count of nothing. It's defined.
 	none = 0
-	// noMost is a most that is no most: any number of words. It's
-	// defined.
-	noMost = -1
 	// one is a count of one. It's defined.
 	one = 1
 	// first is the first place in a list. It's defined.
@@ -130,9 +135,6 @@ const (
 	// fits an int on every machine.
 	intBits = 31
 )
-
-// keyed is what a key may be.
-var keyed = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 
 // setterType is LineSetter, to ask whether a type implements it.
 var setterType = reflect.TypeFor[LineSetter]()
@@ -219,15 +221,13 @@ func (declared *declaring) refuse(field, why string) {
 	declared.refuseWith(field, errors.New(why))
 }
 
-// refuseWith is refuse for a field refused by an error: the error is
-// wrapped, not written out, so errors.Is and errors.As still reach it.
+// refuseWith adds the field name and preserves the underlying error.
 func (declared *declaring) refuseWith(field string, err error) {
 	declared.refused = append(declared.refused,
 		fmt.Errorf("field %s: %w", field, err))
 }
 
-// element is the keys of a struct, and the field that opens it if it is
-// a block. The parent is the key of the block it is, or nil for the file.
+// element collects the keys and opening field for a file or nested block.
 func (declared *declaring) element(typ reflect.Type, inside bool,
 	parent *key) *element {
 	got := &element{}
@@ -290,8 +290,7 @@ func (declared *declaring) opening(got *element, field reflect.StructField,
 	}
 }
 
-// settle checks a block's opening field against its range. The parent is
-// nil for the file, which is not a block.
+// settle applies a block's declared word limits to its opening field.
 func (declared *declaring) settle(got *element, parent *key) {
 	if parent == nil {
 		return
@@ -331,7 +330,7 @@ func (declared *declaring) key(field reflect.StructField, place int,
 		help: field.Tag.Get("help")}
 	parts := strings.Split(tagged, ",")
 	each.name = parts[keyPart]
-	if !keyed.MatchString(each.name) {
+	if !naming.Valid(each.name) {
 		declared.refuse(field.Name, fmt.Sprintf("%q is not lowercase "+
 			"words joined by hyphens", each.name))
 	}
@@ -373,31 +372,34 @@ func (declared *declaring) words(field string, each *key, parts []string) {
 	}
 }
 
-// parseRange reads N, N-M or N+ into its fewest and most words. A most
-// of noMost is any number.
+// parseRange returns the bounds for N, N-M or N+. An open range accepts counts through math.MaxInt.
 func parseRange(text string) (int, int, error) {
-	not := fmt.Errorf("%q is not a range of words: N, N-M or N+", text)
 	rest, open := strings.CutSuffix(text, "+")
 	from, to, ranged := strings.Cut(rest, "-")
 	least, err := strconv.ParseUint(from, decimal, intBits)
 	if err != nil || open && ranged {
-		return none, none, not
+		return none, none, invalidRange(text)
 	}
 	switch {
 	case open:
-		return int(least), noMost, nil
+		return int(least), math.MaxInt, nil
 	case !ranged:
 		return int(least), int(least), nil
 	}
 	most, err := strconv.ParseUint(to, decimal, intBits)
 	if err != nil {
-		return none, none, not
+		return none, none, invalidRange(text)
 	}
 	if most < least {
 		return none, none, fmt.Errorf("%q takes at least %d words "+
 			"and at most %d: it cannot be met", text, least, most)
 	}
 	return int(least), int(most), nil
+}
+
+// invalidRange reports the supported spellings for a malformed word-count range.
+func invalidRange(text string) error {
+	return fmt.Errorf("%q is not a range of words: N, N-M or N+", text)
 }
 
 // scalarKind is what a type is read into as a single line, or false.
@@ -431,8 +433,7 @@ func isBlock(typ reflect.Type) bool {
 	return false
 }
 
-// scalar sets the kind of a key that is one line, such as an opening
-// field. It says whether the type of the field can be read into.
+// scalar records how to read a supported scalar field and reports whether the type is supported.
 func (declared *declaring) scalar(field reflect.StructField,
 	each *key) bool {
 	got, ok := scalarKind(field.Type)
@@ -450,8 +451,7 @@ func (declared *declaring) cannotFill(field reflect.StructField) {
 		"can be read into", field.Type))
 }
 
-// shape sets the shape and kind of a key from the type of its field, and
-// reads a block's element.
+// shape sets the key's shape from the field's type and reads the element.
 func (declared *declaring) shape(field reflect.StructField, each *key,
 	inside bool) {
 	typ := field.Type
@@ -499,29 +499,18 @@ func (declared *declaring) tail(field string, each *key) {
 func settingsOf(keys []key) []Setting {
 	var settings []Setting
 	for _, each := range keys {
-		set := Setting{Key: each.name, Words: each.words,
-			Help: each.help, Tail: each.tail,
-			Block: each.shape == block}
+		set := Setting{key: each.name, words: each.words,
+			help: each.help, tail: each.tail,
+			block: each.shape == block}
 		if each.shape == block {
-			set.In = settingsOf(each.element.keys)
+			set.in = settingsOf(each.element.keys)
 		}
 		settings = append(settings, set)
 	}
 	return settings
 }
 
-// Settings are the keys the file may set, in field order, for help pages
-// and syntax files. A block's settings are in its In.
+// Settings lists the keys the file may set, in field order.
 func (schema Schema[File]) Settings() []Setting {
-	return cloneSettings(schema.settings)
-}
-
-// cloneSettings is a copy of settings that shares nothing with them.
-func cloneSettings(settings []Setting) []Setting {
-	var copied []Setting
-	for _, each := range settings {
-		each.In = cloneSettings(each.In)
-		copied = append(copied, each)
-	}
-	return copied
+	return slices.Clone(schema.settings)
 }

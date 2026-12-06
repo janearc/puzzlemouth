@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,6 +21,7 @@ const (
 	lineTwo = 2
 	// lineThree is a place in a file. It's defined.
 	lineThree = 3
+	lineFour  = 4 // Defined position of the orphan field after a block closes.
 	// lineFive is a place in a file. It's defined.
 	lineFive = 5
 	// httpPort is a listen line. It's defined.
@@ -149,7 +151,7 @@ var errBadWord = errors.New("bad is not a word here")
 
 func (each *seeing) SetLine(line config.Line) error {
 	each.Got = line
-	if slices.Contains(line.Words, "bad") {
+	if slices.Contains(line.Words(), "bad") {
 		return errBadWord
 	}
 	return nil
@@ -176,13 +178,13 @@ func TestALineSetterIsCalledWithTheRightWordsTailAndLine(t *testing.T) {
 		byKey["lint"] = each.Got
 	}
 	run := byKey["run"]
-	if !slices.Equal(run.Words, []string{"mocks", "."}) ||
-		run.Tail != "go generate ./..." || run.At != lineThree {
+	if !slices.Equal(run.Words(), []string{"mocks", "."}) ||
+		run.Tail() != "go generate ./..." || run.At() != lineThree {
 		t.Errorf("run was given %+v", run)
 	}
 	lint := byKey["lint"]
-	if !slices.Equal(lint.Words, []string{"width", "80"}) ||
-		lint.Tail != "" || lint.At != lineFive {
+	if !slices.Equal(lint.Words(), []string{"width", "80"}) ||
+		lint.Tail() != "" || lint.At() != lineFive {
 		t.Errorf("lint was given %+v", lint)
 	}
 }
@@ -286,8 +288,8 @@ func TestATailIsHandedToTheLineSetterTrimmed(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, each := range got.Run {
-		if each.Got.Tail != "make all :: twice" {
-			t.Errorf("the tail was %q", each.Got.Tail)
+		if each.Got.Tail() != "make all :: twice" {
+			t.Errorf("the tail was %q", each.Got.Tail())
 		}
 	}
 }
@@ -362,71 +364,29 @@ func TestABlockIsFilledIntoAStructSliceInFileOrder(t *testing.T) {
 	}
 }
 
-func TestATabIndentedBlockIsRead(t *testing.T) {
-	got, err := readInto(t, projectFile{}, lines("project alpha", "\troad ~/a.git",
-		"\tdist d"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	byName := projectsByName(got.Project)
-	if byName["alpha"].Road != "~/a.git" || byName["alpha"].Dist != "d" {
-		t.Errorf("read %+v", got.Project)
-	}
-}
-
-func TestTheNextBlockMayChooseTabsOrSpacesAgain(t *testing.T) {
-	file := lines("project alpha", "\troad ~/a.git", "project beta", "    road ~/b.git")
-	_, err := readInto(t, projectFile{}, file)
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
-// readAlpha reads a file of one project and returns that project.
-func readAlpha(t *testing.T, file ...string) project {
-	t.Helper()
-	got, err := readInto(t, projectFile{}, lines(file...))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return projectsByName(got.Project)["alpha"]
-}
-
-func TestATabMixedWithSpacesInOneIndentIsRead(t *testing.T) {
-	for _, indent := range []string{" \t", "\t ", "  \t  ", "\t\t  "} {
-		alpha := readAlpha(t, "project alpha", indent+"road ~/a.git")
-		if alpha.Road != "~/a.git" {
-			t.Errorf("indent %q: read %+v", indent, alpha)
+func TestBlockIndentationPreservesFieldsAndRequiresAnOpening(t *testing.T) {
+	const road = "road ~/alpha.git"
+	const dist = "dist publish"
+	for _, spaces := range []string{"\t", " ", " \t", "\t ", "  \t  ", "\t\t  "} {
+		for _, next := range []string{spaces, "    ", "\t"} {
+			file := lines("project alpha", spaces+road, next+dist, " \tset A one", "\t set B two", "project beta", next+"road ~/beta.git")
+			got, err := readInto(t, projectFile{}, file)
+			want := []project{
+				{Name: "alpha", Road: "~/alpha.git", Dist: "publish", Set: [][]string{{"A", "one"}, {"B", "two"}}},
+				{Name: "beta", Road: "~/beta.git"},
+			}
+			if err != nil || !reflect.DeepEqual(got.Project, want) {
+				t.Fatalf("indent %q then %q: got %+v, %v", spaces, next, got, err)
+			}
+			// An unindented root key closes the block regardless of its earlier indentation.
+			original := projectFile{Name: "original"}
+			data := lines("project alpha", spaces+road, "name changed", next+dist)
+			got, err = readInto(t, original, data)
+			refusedAt(t, err, lineFour, "dist")
+			if !reflect.DeepEqual(got, original) {
+				t.Fatalf("invalid dist changed %+v", got)
+			}
 		}
-	}
-}
-
-func TestALineThatChangesTheKindOfIndentInsideItsBlockIsRead(t *testing.T) {
-	alpha := readAlpha(t, "project alpha", "\troad ~/a.git", "  dist d")
-	if alpha.Road != "~/a.git" || alpha.Dist != "d" {
-		t.Errorf("read %+v", alpha)
-	}
-}
-
-func TestADistWithATabInABlockOfSpacesIsRead(t *testing.T) {
-	alpha := readAlpha(t, "project alpha", "    road ~/a.git", "\tdist d")
-	if alpha.Road != "~/a.git" || alpha.Dist != "d" {
-		t.Errorf("read %+v", alpha)
-	}
-}
-
-func TestARoadWithSpacesInABlockOfTabsIsRead(t *testing.T) {
-	alpha := readAlpha(t, "project alpha", "\tdist d", "    road ~/a.git")
-	if alpha.Road != "~/a.git" || alpha.Dist != "d" {
-		t.Errorf("read %+v", alpha)
-	}
-}
-
-func TestAMixedBlockOfTabsAndSpacesAndBothIsRead(t *testing.T) {
-	alpha := readAlpha(t, "project alpha", "\troad ~/a.git", "  dist d",
-		" \tset A one", "\t set B two")
-	if alpha.Road != "~/a.git" || alpha.Dist != "d" || len(alpha.Set) != 2 {
-		t.Errorf("read %+v", alpha)
 	}
 }
 
@@ -511,9 +471,24 @@ func TestABlocksOpeningLineIsHandedToItsLineSetter(t *testing.T) {
 	}
 	for _, each := range got.Project {
 		line := each.Name.Got
-		if !slices.Equal(line.Words, []string{"alpha", "beta"}) ||
-			line.At != lineTwo {
+		if !slices.Equal(line.Words(), []string{"alpha", "beta"}) ||
+			line.At() != lineTwo {
 			t.Errorf("the opening line was handed %+v", line)
 		}
+	}
+}
+
+func TestUnknownBlockFieldCannotReachItsOpeningValue(t *testing.T) {
+	type block struct {
+		Name  int    `opening:"the number"`
+		Child string `config:"child,1" help:"a child"`
+	}
+	type file struct {
+		Blocks []block `config:"block,1" help:"a block"`
+	}
+	result, err := readInto(t, file{}, []byte("block 1\n  nonesuch value\n"))
+	refusedAt(t, err, lineTwo, "nonesuch")
+	if result.Blocks != nil {
+		t.Fatal(result)
 	}
 }
