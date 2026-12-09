@@ -23,7 +23,7 @@ const floatBits = 64
 // share gives heavy verbs their requested CPU budget or the one-core default.
 // Light verbs receive no grant. Invalid requests stop dispatch.
 func (named verbRun) share() (*share.Share, error) {
-	if !named.each.verb.Facts().Heavy() {
+	if !named.each.paced() {
 		return nil, nil
 	}
 	value, ok := named.values["share"]

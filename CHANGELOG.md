@@ -1,5 +1,19 @@
 # changelog
 
+## v0.1.6
+
+added:
+
+- `verb.UntilEnded` says a verb runs until a person ends it, as a window
+  does. the CPU check does not run it and refuses a workload for it. its
+  `--help` says so, and that its `--share` is not measured.
+- `verb.Delegated` says a verb's heavy work runs in another process that
+  it waits on. it has no `--share`. it still needs a workload: the check
+  runs the real handler and measures its own process, children apart.
+  light there means no sustained work of its own. under one second of its
+  own CPU it passes, since a start-up burst holds no core. past that,
+  above 0.30 of a core is refused.
+
 ## v0.1.5
 
 - Read the [RC migration guide](doc/migrating-rc-v0.1.5.md) for changes to the Go API.

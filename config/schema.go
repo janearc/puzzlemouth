@@ -38,20 +38,12 @@ func (setting Setting) Block() bool { return setting.block }
 func (setting Setting) In() []Setting { return slices.Clone(setting.in) }
 
 // Line is the config input delivered to a custom SetLine method.
-// Its contents can be retained after the method returns.
+// Its contents belong to the setter and may be retained after it returns.
 type Line struct {
-	text, tail string
-	at         int
+	Words []string // words following the key
+	Tail  string   // trimmed text after the double colon
+	At    int      // one-based line number
 }
-
-// Words splits the argument text into the words following the key.
-func (line Line) Words() []string { return strings.Fields(line.text) }
-
-// Tail is the trimmed text following a double colon.
-func (line Line) Tail() string { return line.tail }
-
-// At is the line number in the config file, starting at one.
-func (line Line) At() int { return line.at }
 
 // LineSetter reads one config line at a time, in file order. For a slice,
 // each line goes to a fresh element. The reader reports setter errors with

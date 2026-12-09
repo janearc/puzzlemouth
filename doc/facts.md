@@ -26,8 +26,9 @@ named values given out of order do not compile.
                                                Deletes
     Reach      whether it leaves the machine   ThisMachine, Outside
     Person     whether it needs a person       NoOne, Prompt, Passphrase,
-                                               Confirmation
-    Load       how hard it works the machine   Light, FullCPU, FullGPU
+                                               Confirmation, UntilEnded
+    Load       how hard it works the machine   Light, FullCPU, FullGPU,
+                                               Delegated
 
 untyped strings convert to Writes. untyped numbers convert to any
 of the other four. the type refuses a conversion that is none of its values.
@@ -44,6 +45,18 @@ directory and the working tree".
 any verb that may ask a person more than one thing gives the one that holds
 them longest. the passphrase outranks the confirmation, and the confirmation
 outranks the prompt. any verb that can hold the gpu says FullGPU.
+
+UntilEnded is a verb that runs until a person ends it: a window open
+until it is closed, a view watched until the person quits. it outranks the
+rest, because it holds the person for as long as it runs. a verb that
+ends when its input ends is not one: it asks, and says Prompt.
+
+Delegated is a verb whose heavy work runs in another process, which it
+starts or hands the work to and waits on: a test run, a model, a render
+queue. its own process is light while it waits.
+
+any verb whose own process can hold a core says FullCPU or FullGPU, even
+if it also hands work on.
 
 WritesTo names any other place in a few words on one line. "the agents'
 homes" and "a slack channel" are examples. WritesTo("nothing") is
@@ -99,6 +112,43 @@ Get the budget from `call.Share()` and give each CPU worker its own idler.
 Call `Begin` before a unit of work and `Idle` after it. Supply a representative
 workload to `tool.Examples` so the test measures CPU use through the real
 handler. GPU use needs separate measurement. See [CPU pacing](share.md).
+
+### a verb that runs until a person ends it
+
+no test can run a verb that is UntilEnded to its end, so the check does
+not run it, and refuses a workload given for one.
+
+a heavy one still has `--share`. its `--help` says that it runs until a
+person ends it, and that its share is not measured.
+
+pzm cannot see a person end a verb. the fact is the author's word, as
+keeping to a dry run is.
+
+### a verb whose heavy work is another process's
+
+a Delegated verb has no `--share`. its own process has nothing to pace.
+the process it waits on keeps the share its granter gives it: a lane's,
+azazel's, or that verb's own `--share`.
+
+it still needs a workload in `tool.Examples`. the check runs the real
+handler with the workload's arguments. it measures the CPU of the verb's
+own process only, without the children it reaps.
+
+light, for a Delegated verb's own process, means no sustained work of its
+own. a start-up burst, reading its books and checks before it hands the
+work on, is not holding a core. a Light verb does the same, unchecked.
+
+so the check judges that process only past one second of its own CPU.
+under that it has done too little to judge, and passes. past it, the check
+refuses it above 0.30 of a core.
+
+a verb that says Delegated and does its heavy work itself is caught, when
+its workload makes it do that work for more than a second.
+
+a workload where nothing is handed on passes and proves little. make it
+wait on the work it really hands, with a stand-in process where the real
+one cannot run in a test. its `--help` says its heavy work runs in
+another process.
 
 ## examples
 

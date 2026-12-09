@@ -44,10 +44,10 @@ type stackMember struct {
 var errTheirs = errors.New("the third word, when there is one, is theirs")
 
 func (member *stackMember) SetLine(line config.Line) error {
-	member.Name = line.Words()[memberName]
-	member.Ref = line.Words()[memberRef]
-	if len(line.Words()) > memberTheirs {
-		if line.Words()[memberTheirs] != "theirs" {
+	member.Name = line.Words[memberName]
+	member.Ref = line.Words[memberRef]
+	if len(line.Words) > memberTheirs {
+		if line.Words[memberTheirs] != "theirs" {
 			return errTheirs
 		}
 		member.Theirs = true
@@ -62,8 +62,8 @@ type lintLine struct {
 }
 
 func (each *lintLine) SetLine(line config.Line) error {
-	each.Rule = line.Words()[ruleAt]
-	each.Args = line.Words()[argsAt:]
+	each.Rule = line.Words[ruleAt]
+	each.Args = line.Words[argsAt:]
 	return nil
 }
 
@@ -73,9 +73,9 @@ type commandLine struct {
 }
 
 func (each *commandLine) SetLine(line config.Line) error {
-	each.Name = line.Words()[commandName]
-	each.Dir = line.Words()[commandDir]
-	each.Command = line.Tail()
+	each.Name = line.Words[commandName]
+	each.Dir = line.Words[commandDir]
+	each.Command = line.Tail
 	return nil
 }
 

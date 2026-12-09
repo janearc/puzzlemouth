@@ -35,9 +35,9 @@ func TestFactsLeftOutAreRefused(t *testing.T) {
 		"facts: whether it reaches outside the machine is not said: " +
 			"give ThisMachine or Outside",
 		"facts: whether it needs a person is not said: give NoOne, " +
-			"Prompt, Passphrase or Confirmation",
+			"Prompt, Passphrase, Confirmation or UntilEnded",
 		"facts: how hard it works the machine is not said: give " +
-			"Light, FullCPU or FullGPU",
+			"Light, FullCPU, FullGPU or Delegated",
 	} {
 		if !strings.Contains(said, says) {
 			t.Errorf("no facts: %q, want %q", said, says)
@@ -132,12 +132,12 @@ func TestEveryFactHasWords(t *testing.T) {
 			verb.Changes, reaches, verb.NoOne, verb.Light))
 	}
 	for _, needs := range []verb.Person{verb.NoOne, verb.Prompt,
-		verb.Passphrase, verb.Confirmation} {
+		verb.Passphrase, verb.Confirmation, verb.UntilEnded} {
 		every = append(every, verb.NewFacts(verb.WritesConfig,
 			verb.Changes, verb.ThisMachine, needs, verb.Light))
 	}
 	for _, load := range []verb.Load{verb.Light, verb.FullCPU,
-		verb.FullGPU} {
+		verb.FullGPU, verb.Delegated} {
 		every = append(every, verb.NewFacts(verb.WritesState,
 			verb.Deletes, verb.ThisMachine, verb.NoOne, load))
 	}
@@ -153,14 +153,47 @@ func TestEveryFactHasWords(t *testing.T) {
 }
 
 // the test: a verb is heavy when it can hold a cpu or the gpu at full
-// load, and light otherwise; pzm gives the heavy ones --share.
+// load, and light otherwise; pzm gives the heavy ones --share. A verb
+// that hands its heavy work to another process is not heavy itself.
 func TestHeavyIsAFullLoad(t *testing.T) {
 	for load, heavy := range map[verb.Load]bool{verb.Light: false,
-		verb.FullCPU: true, verb.FullGPU: true} {
+		verb.FullCPU: true, verb.FullGPU: true, verb.Delegated: false} {
 		facts := verb.NewFacts(verb.WritesNothing, verb.LeavesAlone,
 			verb.ThisMachine, verb.NoOne, load)
 		if facts.Heavy() != heavy {
 			t.Errorf("%v: heavy %v, not %v", facts, facts.Heavy(), heavy)
+		}
+	}
+}
+
+// A verb delegates only when it says Delegated, and runs until it is
+// ended only when it says UntilEnded. Each is said in its own words.
+func TestDelegatedAndUntilEndedAreTheirOwnFacts(t *testing.T) {
+	for load, delegates := range map[verb.Load]bool{verb.Light: false,
+		verb.FullCPU: false, verb.FullGPU: false, verb.Delegated: true} {
+		facts := verb.NewFacts(verb.WritesNothing, verb.LeavesAlone,
+			verb.ThisMachine, verb.NoOne, load)
+		if facts.Delegates() != delegates || facts.RunsUntilEnded() {
+			t.Errorf("%v: delegates %v, not %v", facts, facts.Delegates(),
+				delegates)
+		}
+	}
+	for needs, ended := range map[verb.Person]bool{verb.NoOne: false,
+		verb.Prompt: false, verb.Passphrase: false,
+		verb.Confirmation: false, verb.UntilEnded: true} {
+		facts := verb.NewFacts(verb.WritesNothing, verb.LeavesAlone,
+			verb.ThisMachine, needs, verb.FullGPU)
+		if facts.RunsUntilEnded() != ended || facts.Delegates() {
+			t.Errorf("%v: until ended %v, not %v", facts,
+				facts.RunsUntilEnded(), ended)
+		}
+	}
+	both := verb.NewFacts(verb.WritesNothing, verb.LeavesAlone,
+		verb.ThisMachine, verb.UntilEnded, verb.Delegated).String()
+	for _, says := range []string{"runs until a person ends it",
+		"light, and waits on heavy work in another process"} {
+		if !strings.Contains(both, says) {
+			t.Errorf("%q does not say %q", both, says)
 		}
 	}
 }

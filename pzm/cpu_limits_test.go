@@ -48,6 +48,31 @@ func TestShareMeasurementThresholds(t *testing.T) {
 	}
 }
 
+// A delegating verb's own process passes under its minimum, a start-up
+// burst at a whole core among them, and at the ceiling; past the ceiling,
+// once it has used the minimum, it is doing sustained heavy work itself
+// and is refused.
+func TestOwnMeasurementThresholds(t *testing.T) {
+	minimum := time.Duration(policy.Int("cpu-check-delegated-minimum-ms")) * time.Millisecond
+	// The elapsed time at which the minimum is just over the ceiling.
+	over := minimum * percentPerCore / time.Duration(policy.Int("cpu-check-ceiling-percent"))
+	for _, tc := range []struct {
+		cpu, elapsed time.Duration
+		want         string
+	}{
+		{minimum - one, minimum - one, ""},
+		{minimum, over + one, ""},
+		{minimum, over, "its own process"},
+		{minimum, minimum, "its own process"},
+	} {
+		var report strings.Builder
+		err := NewCPUWorkload("hand").WithReport(&report).assessOwn(tc.cpu, tc.elapsed, none)
+		if !strings.HasPrefix(report.String(), "hand: own process ") || (err == nil) != (tc.want == "") || (err != nil && !strings.Contains(err.Error(), tc.want)) {
+			t.Fatal(tc, err, report.String())
+		}
+	}
+}
+
 func TestCPUAccountingFailureFailsTheConsumingWorkload(t *testing.T) {
 	for failOn := one; failOn <= endReading; failOn++ {
 		tool := NewTool("sample", "sample", BuildInfo{})

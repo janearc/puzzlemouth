@@ -45,9 +45,9 @@ func TestTheToolsHelp(t *testing.T) {
 func TestAVerbsHelp(t *testing.T) {
 	cases := map[string][]string{
 		"demo foo-bar [ARGS]: foos the bar\n" +
-			"the same as demo --foo-bar or demo -f\n": {"foo-bar", "--help"},
+			"the same as demo --foo-bar or demo -f\n\n# foo-bar\n": {"foo-bar", "--help"},
 		"demo quiet [ARGS]: has no short flag\n" +
-			"the same as demo --quiet\n": {"help", "quiet"},
+			"the same as demo --quiet\n\n# quiet\n": {"help", "quiet"},
 	}
 	for want, asked := range cases {
 		code, out, errs := run(helped(), asked...)
@@ -69,8 +69,10 @@ facts baz: ` + readOnlyWords + `
 verb quiet: has no short flag
 facts quiet: ` + readOnlyWords + `
 verb age: which commit this is, and how long ago it was made
+args age: (none)
 facts age: ` + readOnlyWords + `
 verb who: who built this, and the sessions behind it
+args who: (none)
 facts who: ` + readOnlyWords + `
 call demo VERB [ARGS] or demo --VERB [ARGS]; exit 0 ran, 1 the verb failed, 2 nothing ran
 `
@@ -88,6 +90,19 @@ func TestTheToolsAgentHelp(t *testing.T) {
 	}
 	if code, _, _ := run(helped(), "--agent-help", "--foo-bar"); code != exitRefused {
 		t.Errorf("--agent-help with --foo-bar: code %d", code)
+	}
+}
+
+func TestBuiltinSyntaxRefusesSurplusArguments(t *testing.T) {
+	for _, args := range [][]string{
+		{"age", "extra"}, {"--age", "extra"}, {"who", "extra"},
+		{"--who", "extra"}, {"help", "foo-bar", "extra"},
+		{"help", "foo-bar", "extra", "--help"},
+	} {
+		if code, out, errs := run(helped(), args...); code != exitRefused || out != "" ||
+			!strings.Contains(errs, "received") {
+			t.Errorf("%v: %d, out %q, err %q", args, code, out, errs)
+		}
 	}
 }
 

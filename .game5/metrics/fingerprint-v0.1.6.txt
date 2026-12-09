@@ -1,0 +1,60 @@
+fingerprint 2
+commit 47e646222bb607eecd72101066587dc60c6dfcfc
+tree 549aa9c54cbcbe7cc747eea66c506f9d0f49d175
+dirty false
+package config code 861 tests 1868 statements 289 covered 289 coverage 100.0 declared 96 packages-passed 1
+package daemon code 318 tests 436 statements 110 covered 110 coverage 100.0 declared 7 packages-passed 1
+package daemon/internal/control code 199 tests 352 statements 59 covered 59 coverage 100.0 declared 10 packages-passed 1
+package internal/age code 29 tests 111 statements 8 covered 8 coverage 100.0 declared 4 packages-passed 1
+package internal/atomicfile code 24 tests 141 statements 8 covered 8 coverage 100.0 declared 3 packages-passed 1
+package internal/cputime code 89 tests 156 statements 13 covered 13 coverage 100.0 declared 5 packages-passed 1
+package internal/defaults code 599 tests 548 statements 280 covered 280 coverage 100.0 declared 22 packages-passed 1
+package internal/naming code 10 tests 28 statements 1 covered 1 coverage 100.0 declared 1 packages-passed 1
+package internal/policy code 100 tests 104 statements 42 covered 42 coverage 100.0 declared 2 packages-passed 1
+package internal/soleparser code 35 tests 80 statements 12 covered 12 coverage 100.0 declared 4 packages-passed 1
+package internal/who code 323 tests 1058 statements 118 covered 118 coverage 100.0 declared 40 packages-passed 1
+package numbers code 202 tests 690 statements 51 covered 51 coverage 100.0 declared 26 packages-passed 1
+package output code 202 tests 420 statements 96 covered 96 coverage 100.0 declared 15 packages-passed 1
+package output/internal/accessibility code 77 tests 91 statements 5 covered 5 coverage 100.0 declared 1 packages-passed 1
+package output/internal/text code 115 tests 87 statements 54 covered 54 coverage 100.0 declared 5 packages-passed 1
+package pzm code 2948 tests 6601 statements 1159 covered 1157 coverage 99.8 declared 198 packages-passed 1
+package pzmtest code 185 tests 436 statements 66 covered 66 coverage 100.0 declared 12 packages-passed 1
+package pzmtest/internal/mockfile code 89 tests 101 statements 44 covered 44 coverage 100.0 declared 4 packages-passed 1
+package pzmtest/internal/mockproject code 162 tests 253 statements 80 covered 80 coverage 100.0 declared 6 packages-passed 1
+package pzmtest/unit code 46 tests 58 statements 18 covered 18 coverage 100.0 declared 3 packages-passed 1
+package pzmtest/unit/internal/guest code 89 tests 89 statements 31 covered 31 coverage 100.0 declared 2 packages-passed 1
+package pzmtest/unit/internal/teststream code 153 tests 79 statements 72 covered 72 coverage 100.0 declared 5 packages-passed 1
+package share code 162 tests 425 statements 44 covered 44 coverage 100.0 declared 17 packages-passed 1
+package verb code 649 tests 1262 statements 177 covered 177 coverage 100.0 declared 49 packages-passed 1
+package visualdocs code 56 tests 188 statements 23 covered 23 coverage 100.0 declared 6 packages-passed 1
+package yamlfile code 1162 tests 1807 statements 547 covered 547 coverage 100.0 declared 100 packages-passed 1
+total code 8884 tests 17469 statements 3407 covered 3405 coverage 99.9 declared 643 packages-passed 26 packages 26
+sha256 04c6446cb3ba4eada96771a226959fe8a0edc61fc293dfb481253eae21e5f854
+
+unhashed
+timing config (sealed)
+timing daemon (sealed)
+timing daemon/internal/control (sealed)
+timing internal/age (sealed)
+timing internal/atomicfile (sealed)
+timing internal/cputime (sealed)
+timing internal/defaults (sealed)
+timing internal/naming (sealed)
+timing internal/policy (sealed)
+timing internal/soleparser (sealed)
+timing internal/who (sealed)
+timing numbers (sealed)
+timing output (sealed)
+timing output/internal/accessibility (sealed)
+timing output/internal/text (sealed)
+timing pzm (sealed)
+timing pzmtest (sealed)
+timing pzmtest/internal/mockfile (sealed)
+timing pzmtest/internal/mockproject (sealed)
+timing pzmtest/unit (sealed)
+timing pzmtest/unit/internal/guest (sealed)
+timing pzmtest/unit/internal/teststream (sealed)
+timing share (sealed)
+timing verb (sealed)
+timing visualdocs (sealed)
+timing yamlfile (sealed)

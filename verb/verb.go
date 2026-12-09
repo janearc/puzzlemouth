@@ -61,7 +61,7 @@ const Unlimited Width = math.MaxInt
 // whole number. A word that is not one is refused, and the width is left
 // as it was. It is what config reads a help-width line with.
 func (width *Width) SetLine(line config.Line) error {
-	word := line.Words()[firstWord]
+	word := line.Words[firstWord]
 	got, err := strconv.Atoi(word)
 	if err != nil || got <= none {
 		return fmt.Errorf("%q is not a positive whole number", word)

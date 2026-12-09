@@ -17,10 +17,10 @@ var errNotAColour = errors.New("not a colour")
 type colour struct{ name string }
 
 func (each *colour) SetLine(line config.Line) error {
-	if line.Words()[onlyWord] != "red" {
+	if line.Words[onlyWord] != "red" {
 		return errNotAColour
 	}
-	each.name = line.Words()[onlyWord]
+	each.name = line.Words[onlyWord]
 	return nil
 }
 

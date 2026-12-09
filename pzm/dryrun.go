@@ -12,6 +12,12 @@ var dryRun = newFlag("dry-run", verb.NoShort,
 	"asks the verb to say what it would do, and do none of it",
 	switchKind)
 
+// paced is whether pzm gives the verb --share and a CPU grant: a heavy
+// verb, in a tool that has not left pacing out.
+func (each declaredVerb) paced() bool {
+	return !each.unpaced && each.verb.Facts().Heavy()
+}
+
 // allFlags are the verb's own flags and those pzm gives it: --dry-run,
 // when its facts say it writes, and --share, when they say it is heavy.
 func (each declaredVerb) allFlags() []Flag {
@@ -19,7 +25,7 @@ func (each declaredVerb) allFlags() []Flag {
 	if each.verb.Facts().WritesAnything() {
 		flags = append(flags, dryRun)
 	}
-	if each.verb.Facts().Heavy() {
+	if each.paced() {
 		flags = append(flags, shareFlag)
 	}
 	return flags

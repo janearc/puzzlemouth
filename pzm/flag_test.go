@@ -385,7 +385,7 @@ func TestHelpSaysTheFlags(t *testing.T) {
 		"  --loud, -l          says more\n" +
 		"  --tags A,B          words to keep\n" +
 		"and for every verb:\n" +
-		"  --roots, -r VALUE    where the roots are\n"
+		"  --roots, -r VALUE    where the roots are\n\n# import-agent\n"
 	if out != want {
 		t.Errorf("verb help:\n%s", out)
 	}

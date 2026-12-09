@@ -13,6 +13,12 @@ func Workload() (time.Duration, error) {
 	return totalUsage(unix.RUSAGE_SELF, unix.RUSAGE_CHILDREN)
 }
 
+// Own counts CPU charged to this process alone, without its reaped
+// children.
+func Own() (time.Duration, error) {
+	return totalUsage(unix.RUSAGE_SELF)
+}
+
 const noCPU = 0 // Defined duration when accounting cannot supply a result.
 
 // totalUsage adds CPU time for the requested resource scopes.

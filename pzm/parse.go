@@ -60,6 +60,9 @@ func (tool *Tool) root(in io.Reader, out, errs io.Writer,
 
 // helpTopic resolves explicit requests through the same aliases as dispatch.
 func (tool *Tool) helpTopic(command *cobra.Command, args []string) error {
+	if err := cobra.MaximumNArgs(one)(command, args); err != nil {
+		return err
+	}
 	if !some(args) {
 		return command.Root().Help()
 	}
@@ -116,8 +119,18 @@ func (tool *Tool) command(each declaredVerb, in io.Reader,
 	toolValues map[string]*flagValue, result *dispatchResult) *cobra.Command {
 	command := &cobra.Command{Use: each.verb.Name(),
 		Short: each.verb.Help(), Args: cobra.ArbitraryArgs}
-	if args, ok := tool.arguments[each.verb.Name()]; ok {
-		command.Args = argumentValidator(args)
+	if args, ok := tool.positions(each.verb.Name()); ok {
+		validate := argumentValidator(args)
+		command.Args = func(cmd *cobra.Command, words []string) error {
+			if err := validate(cmd, words); err != nil {
+				if len(args) == 0 {
+					return err
+				}
+				return fmt.Errorf("%w; usage: %s %s %s", err, tool.name,
+					each.verb.Name(), argumentUsage(args))
+			}
+			return nil
+		}
 		if len(args) > none && args[len(args)-one].text {
 			command.Flags().SetInterspersed(false)
 		}

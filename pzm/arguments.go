@@ -56,6 +56,15 @@ func (tool *Tool) Arguments(name verb.Name, args ...Argument) {
 	tool.arguments[string(name)] = slices.Clone(args)
 }
 
+// positions returns the declared arity. Provenance commands take no words.
+func (tool *Tool) positions(name string) ([]Argument, bool) {
+	if name == "age" || name == "who" {
+		return nil, true
+	}
+	args, declared := tool.arguments[name]
+	return args, declared
+}
+
 // argumentUsage renders optional and repeated arguments in the command synopsis.
 func argumentUsage(args []Argument) string {
 	var parts []string
@@ -82,6 +91,9 @@ func argumentValidator(args []Argument) cobra.PositionalArgs {
 	}
 	if len(args) > none && (args[len(args)-one].rest || args[len(args)-one].text) {
 		return cobra.MinimumNArgs(min)
+	}
+	if min == len(args) {
+		return cobra.ExactArgs(min)
 	}
 	return cobra.RangeArgs(min, len(args))
 }

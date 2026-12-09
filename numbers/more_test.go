@@ -19,14 +19,14 @@ func TestEveryPartOfANumberIsReadBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	speed, err := read.Get("continuous-speed")
-	if err != nil || speed.From() == nil {
+	if err != nil || speed.From == nil {
 		t.Fatalf("the measured number: %+v, %v", speed, err)
 	}
-	if speed.Name() != "continuous-speed" || speed.Says() != "the centreline"+
+	if speed.Name != "continuous-speed" || speed.Says != "the centreline"+
 		" speed over the root of the height" {
-		t.Errorf("name %q, says %q", speed.Name(), speed.Says())
+		t.Errorf("name %q, says %q", speed.Name, speed.Says)
 	}
-	if where := speed.From().Where(); where != "table 1, pdf page 35, row "+
+	if where := speed.From.Where; where != "table 1, pdf page 35, row "+
 		"v/z^1/2, weighted average" {
 		t.Errorf("where %q", where)
 	}
@@ -44,8 +44,8 @@ func TestAKindHasOnlyItsOwnParts(t *testing.T) {
 	if speedErr != nil || deepestErr != nil {
 		t.Fatalf("both are in the file: %v, %v", speedErr, deepestErr)
 	}
-	if speed.By() != "" || deepest.From() != nil {
-		t.Errorf("measured by %q; picked from %+v", speed.By(), deepest.From())
+	if speed.By != "" || deepest.From != nil {
+		t.Errorf("measured by %q; picked from %+v", speed.By, deepest.From)
 	}
 }
 
@@ -122,7 +122,7 @@ func readDrawn(names []string, values []float64) (numbers.Numbers, error) {
 func namesOf(read numbers.Numbers) []string {
 	var names []string
 	for _, each := range read {
-		names = append(names, each.Name())
+		names = append(names, each.Name)
 	}
 	return names
 }
@@ -216,8 +216,8 @@ func checkReadBack(t *rapid.T) {
 	}
 	for place, name := range names {
 		got, err := read.Get(name)
-		if err != nil || got.Value() != values[place] ||
-			got.Kind() != numbers.Picked {
+		if err != nil || got.Value != values[place] ||
+			got.Kind != numbers.Picked {
 			t.Fatalf("%s: %+v, %v", name, got, err)
 		}
 	}

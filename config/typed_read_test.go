@@ -151,7 +151,7 @@ var errBadWord = errors.New("bad is not a word here")
 
 func (each *seeing) SetLine(line config.Line) error {
 	each.Got = line
-	if slices.Contains(line.Words(), "bad") {
+	if slices.Contains(line.Words, "bad") {
 		return errBadWord
 	}
 	return nil
@@ -178,13 +178,13 @@ func TestALineSetterIsCalledWithTheRightWordsTailAndLine(t *testing.T) {
 		byKey["lint"] = each.Got
 	}
 	run := byKey["run"]
-	if !slices.Equal(run.Words(), []string{"mocks", "."}) ||
-		run.Tail() != "go generate ./..." || run.At() != lineThree {
+	if !slices.Equal(run.Words, []string{"mocks", "."}) ||
+		run.Tail != "go generate ./..." || run.At != lineThree {
 		t.Errorf("run was given %+v", run)
 	}
 	lint := byKey["lint"]
-	if !slices.Equal(lint.Words(), []string{"width", "80"}) ||
-		lint.Tail() != "" || lint.At() != lineFive {
+	if !slices.Equal(lint.Words, []string{"width", "80"}) ||
+		lint.Tail != "" || lint.At != lineFive {
 		t.Errorf("lint was given %+v", lint)
 	}
 }
@@ -288,8 +288,8 @@ func TestATailIsHandedToTheLineSetterTrimmed(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, each := range got.Run {
-		if each.Got.Tail() != "make all :: twice" {
-			t.Errorf("the tail was %q", each.Got.Tail())
+		if each.Got.Tail != "make all :: twice" {
+			t.Errorf("the tail was %q", each.Got.Tail)
 		}
 	}
 }
@@ -471,8 +471,8 @@ func TestABlocksOpeningLineIsHandedToItsLineSetter(t *testing.T) {
 	}
 	for _, each := range got.Project {
 		line := each.Name.Got
-		if !slices.Equal(line.Words(), []string{"alpha", "beta"}) ||
-			line.At() != lineTwo {
+		if !slices.Equal(line.Words, []string{"alpha", "beta"}) ||
+			line.At != lineTwo {
 			t.Errorf("the opening line was handed %+v", line)
 		}
 	}

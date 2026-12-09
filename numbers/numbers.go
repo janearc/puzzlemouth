@@ -25,61 +25,23 @@ const (
 
 // Source identifies the location and quotation supporting a measured value.
 type Source struct {
-	key     string
-	where   string
-	page    int
-	text    string
-	excerpt string
+	Key     string `yaml:"key"`
+	Where   string `yaml:"where"`
+	Page    int    `yaml:"page"`
+	Text    string `yaml:"text"`
+	Excerpt string `yaml:"excerpt,omitempty"`
 }
-
-// Key is the source's key in the project's sources.yaml.
-func (source Source) Key() string { return source.key }
-
-// Where returns the source's location as page, table, row and column.
-func (source Source) Where() string { return source.where }
-
-// Page is the page of a paged source the text is on, counted as the
-// file counts them; none for a source that is not paged.
-func (source Source) Page() int { return source.page }
-
-// Text is what the source reads there, as a check would find it.
-func (source Source) Text() string { return source.text }
-
-// Excerpt optionally scopes numeric text to a surrounding quotation.
-// This distinguishes a short value from unrelated page numbers.
-func (source Source) Excerpt() string { return source.excerpt }
 
 // Number holds a named value, its optional unit, its meaning and its provenance.
 type Number struct {
-	name  string
-	value float64
-	unit  string
-	says  string
-	kind  Kind
-	from  *Source
-	by    string
+	Name  string  `yaml:"name"`
+	Value float64 `yaml:"value"`
+	Unit  string  `yaml:"unit"`
+	Says  string  `yaml:"says"`
+	Kind  Kind    `yaml:"kind"`
+	From  *Source `yaml:"source"`
+	By    string  `yaml:"by"`
 }
-
-// Name is what the code asks for the number by.
-func (number Number) Name() string { return number.name }
-
-// Value is the number.
-func (number Number) Value() float64 { return number.value }
-
-// Unit is the number's unit, as written; none for a pure number.
-func (number Number) Unit() string { return number.unit }
-
-// Says is what the number is.
-func (number Number) Says() string { return number.says }
-
-// Kind is where the number came from.
-func (number Number) Kind() Kind { return number.kind }
-
-// From returns the source of a measured number. A picked number has none.
-func (number Number) From() *Source { return number.from }
-
-// By is who picked a number and when. A measured number has none.
-func (number Number) By() string { return number.by }
 
 // Numbers is a numbers file read: every number, in the order written.
 type Numbers []Number
@@ -123,12 +85,12 @@ func Read(file string, raw []byte) (Numbers, error) {
 	var refused []error
 	seen := map[string]bool{}
 	for place, wire := range document.Numbers {
-		each := Number{name: wire.Name, unit: wire.Unit, says: wire.Says, kind: wire.Kind, by: wire.By}
+		each := Number{Name: wire.Name, Unit: wire.Unit, Says: wire.Says, Kind: wire.Kind, By: wire.By}
 		if from := wire.From; from != nil {
-			each.from = &Source{key: from.Key, where: from.Where, text: from.Text, excerpt: from.Excerpt, page: from.Page}
+			each.From = &Source{Key: from.Key, Where: from.Where, Text: from.Text, Excerpt: from.Excerpt, Page: from.Page}
 		}
 		if wire.Value != nil {
-			each.value = *wire.Value
+			each.Value = *wire.Value
 		}
 		refused = append(refused, each.judged(place, wire.Value != nil, seen))
 		written = append(written, each)
@@ -159,15 +121,15 @@ func (number Number) judged(place int, valued bool,
 	seen map[string]bool) error {
 	err := number.refusal()
 	switch {
-	case number.name == "":
+	case number.Name == "":
 		return fmt.Errorf("entry %d: %w", place+firstEntry, err)
-	case seen[number.name]:
-		return fmt.Errorf("%s is written twice", number.name)
+	case seen[number.Name]:
+		return fmt.Errorf("%s is written twice", number.Name)
 	}
-	seen[number.name] = true
-	if !valued && number.says != "" {
+	seen[number.Name] = true
+	if !valued && number.Says != "" {
 		unvalued := fmt.Errorf("%s: a number needs a value and says "+
-			"what it is", number.name)
+			"what it is", number.Name)
 		return errors.Join(unvalued, err)
 	}
 	return err
@@ -186,35 +148,35 @@ func readAsNumber(name string) bool {
 // refusal checks the entry name, explanation and provenance for its declared kind.
 func (number Number) refusal() error {
 	switch {
-	case number.name == "":
+	case number.Name == "":
 		return errors.New("a number has no name")
-	case readAsNumber(number.name):
+	case readAsNumber(number.Name):
 		return fmt.Errorf("%s: this name reads as a number, in some "+
 			"base, and Get(%q) would be hard to read; call the "+
-			"number something else", number.name, number.name)
-	case number.says == "":
+			"number something else", number.Name, number.Name)
+	case number.Says == "":
 		return fmt.Errorf("%s: a number needs a value and says what "+
-			"it is", number.name)
+			"it is", number.Name)
 	}
-	switch number.kind {
+	switch number.Kind {
 	case Measured:
 		return number.measuredRefusal()
 	case Picked:
 		return number.pickedRefusal()
 	}
 	return fmt.Errorf("%s: kind is measured or picked, not %q",
-		number.name, number.kind)
+		number.Name, number.Kind)
 }
 
 // measuredRefusal is why a measured number is not one: it needs its whole
 // source and no picker.
 func (number Number) measuredRefusal() error {
-	from := number.from
-	if from == nil || from.key == "" || from.where == "" ||
-		from.text == "" || number.by != "" {
+	from := number.From
+	if from == nil || from.Key == "" || from.Where == "" ||
+		from.Text == "" || number.By != "" {
 		return fmt.Errorf("%s: a measured number names its "+
 			"source's key, where in it, and the text there, and "+
-			"no one picked it", number.name)
+			"no one picked it", number.Name)
 	}
 	return nil
 }
@@ -222,9 +184,9 @@ func (number Number) measuredRefusal() error {
 // pickedRefusal is why a picked number is not one: it needs who picked it
 // and no source.
 func (number Number) pickedRefusal() error {
-	if number.by == "" || number.from != nil {
+	if number.By == "" || number.From != nil {
 		return fmt.Errorf("%s: a picked number says who picked it and "+
-			"when, and names no source", number.name)
+			"when, and names no source", number.Name)
 	}
 	return nil
 }
@@ -232,7 +194,7 @@ func (number Number) pickedRefusal() error {
 // Get returns a pointer to the named entry in the list, or nil and an error naming the missing entry.
 func (read Numbers) Get(name string) (*Number, error) {
 	for place := range read {
-		if read[place].name == name {
+		if read[place].Name == name {
 			return &read[place], nil
 		}
 	}

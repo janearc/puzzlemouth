@@ -78,13 +78,13 @@ func readChoices(t *testing.T) map[string]int {
 			t.Fatal(err)
 		}
 		for _, entry := range entries {
-			name, value := entry.Name(), entry.Value()
+			name, value := entry.Name, entry.Value
 			if _, ok := choices[name]; ok {
 				t.Fatalf("duplicate policy %q in %s", name, file)
 			}
 			const minimum = 1 // Defined lower bound of positive integral policy values.
-			if entry.Kind() != numbers.Picked || math.Trunc(value) != value || value < minimum || int(value) < minimum || float64(int(value)) != value {
-				t.Fatalf("%s: expected positive integral picked policy, got %v %v", name, entry.Kind(), value)
+			if entry.Kind != numbers.Picked || math.Trunc(value) != value || value < minimum || int(value) < minimum || float64(int(value)) != value {
+				t.Fatalf("%s: expected positive integral picked policy, got %v %v", name, entry.Kind, value)
 			}
 			choices[name] = int(value)
 		}

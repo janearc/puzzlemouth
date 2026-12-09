@@ -9,6 +9,11 @@ numbers:
     says: maximum percent of one core allowed by the quarter-core compliance check
     kind: picked
     by: Puzzlemouth RC maintainer, 2026-12-05 (23e4e8b)
+  - name: cpu-check-delegated-minimum-ms
+    value: 1000
+    says: own-process CPU milliseconds under which a delegating verb has done too little work of its own to judge, a start-up burst
+    kind: picked
+    by: pzm rc maintainer, 2026-12-09
   - name: cpu-fixture-hash-batch
     value: 10000
     says: SHA-256 iterations per sample in the paced and unpaced CPU tests

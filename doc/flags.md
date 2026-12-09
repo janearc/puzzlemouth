@@ -41,6 +41,10 @@ verbatim, even `--`. With `mutants --report --again`, the report value is
 `--again` and the optional flag stays absent. In `mutants -- --again`, the
 delimiter preserves `--again` as a positional argument.
 
+Use `LegacyLongAs("old-name")` when the single-dash spelling differs from
+the canonical long spelling. Both select the same option. Supplying both
+in one invocation is a duplicate.
+
     tool.Alias("who", "history")
 
 This binds only the bare word. Build provenance remains available as --who.

@@ -6,7 +6,10 @@ says what is built and what is not.
 
 ## declaring a command
 
-Declare a command with NewCommand and pass it to the tool. The example below runs in the package tests. Its `greetName` handler writes the value of `call.Words("NAME")` to `call.Out()`.
+Declare a command with NewCommand and pass it to Tool.Declare. Tool.Verb
+remains available for existing declarations without named arguments. The
+example below runs in the package tests. Its `greetName` handler writes
+the value of `call.Words("NAME")` to `call.Out()`.
 
 ```go
 facts := verb.NewFacts(verb.WritesNothing, verb.LeavesAlone,
@@ -25,7 +28,8 @@ tool.Run([]string{"hello", "Ada"}, os.Stdout, os.Stderr)
 - its short flag: one letter or digit, only where it earns its letter.
 - one line of help for a person: seventy characters or fewer. the design
   also asks that it pass okapi. that check is not built.
-- its page in visualdocs: markdown, rendered by package visualdocs.
+- its detailed page: Markdown, shown after the synopsis and flags in
+  command help and rendered in the manual by package visualdocs.
 - any example function in its tests, with an `// Output:` comment. the
   tool’s test calls `tool.Examples` to check the declaration and example
   source. Go runs the example and compares its output. visualdocs includes
@@ -48,7 +52,8 @@ tool.Run([]string{"hello", "Ada"}, os.Stdout, os.Stderr)
 status: `--help`, `--agent-help`, `--dry-run` and `--share` are built,
 `--share` as `doc/share.md` says. Package visualdocs renders a manual from the declarations.
 
-- `--help` for a person, from the help lines and the flags.
+- `--help` for a person. Use `tool help VERB` or `tool VERB --help` for
+  the same detailed command page. `age` and `who` take no positional words.
 - `--agent-help`, written by pzm from the facts. every tool has the same
   shape, so an agent learns it once. authors write no prose for
   agents.
@@ -70,6 +75,11 @@ Declare positions with `Command.WithArguments` or with `Tool.Arguments`. The usa
 line shows their names, for example `open NAME [TAG...]`. Read a position
 with `Call.Words("NAME")`. A final rest position keeps each remaining word.
 A final text position joins its words with spaces.
+
+An empty `WithArguments()` permits zero positional words. Omitting the
+declaration leaves free-form `[ARGS]`. Dispatch validates declared arity
+before the handler runs. `Command.Around` wraps the handler for shared
+setup and cleanup. Its returned handler runs only after parsing succeeds.
 
 On a text command, put flags before the first positional word. With positions
 `NAME TEXT...`, the call `write Ada --quiet hello` supplies the text

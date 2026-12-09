@@ -21,7 +21,19 @@ func OptionalValue(name verb.Name, short verb.Short, help verb.Help) Flag {
 
 // LegacyLong accepts the full name after one dash. Exact legacy
 // spellings are reserved to avoid hiding short options.
-func (flag Flag) LegacyLong() Flag { flag.legacy = true; return flag }
+func (flag Flag) LegacyLong() Flag {
+	return flag.LegacyLongAs(verb.Name(flag.declared.Name()))
+}
+
+// LegacyLongAs accepts a single-dash alias while retaining the canonical
+// long name. Call reads the option under its canonical name.
+func (flag Flag) LegacyLongAs(alias verb.Name) Flag {
+	if _, err := verb.NewFlag(verb.Unlimited, alias, verb.NoShort, "legacy alias"); err != nil {
+		flag.err = fmt.Errorf("legacy option -%s: %w", alias, err)
+	}
+	flag.legacy = string(alias)
+	return flag
+}
 
 // Alias binds a bare command word. A compatibility alias named who or age
 // only redirects the word. The corresponding --who or --age remains built in.
@@ -56,9 +68,11 @@ func (tool *Tool) compatibilityErrors() []error {
 	}
 	// Before the verb, any declared short can begin a cluster.
 	shorts := map[byte]bool{'h': false}
+	errs = append(errs, legacyCollisions(tool.flags, nil)...)
 	flags := slices.Clone(tool.flags)
 	for _, each := range tool.verbs {
 		flags = append(flags, each.flags...)
+		errs = append(errs, legacyCollisions(each.flags, tool.flags)...)
 		if short := each.verb.Short(); short != "" {
 			shorts[short[one]] = false
 		}
@@ -69,8 +83,7 @@ func (tool *Tool) compatibilityErrors() []error {
 		}
 	}
 	for _, flag := range flags {
-		if flag.legacy {
-			name := flag.declared.Name()
+		if name := flag.legacy; name != "" {
 			ambiguous := true
 			for i := none; i < len(name); i++ {
 				takes, known := shorts[name[i]]
@@ -86,6 +99,28 @@ func (tool *Tool) compatibilityErrors() []error {
 				errs = append(errs, fmt.Errorf("legacy -%s overlaps shorthand -%c", name, name[first]))
 			}
 		}
+	}
+	return errs
+}
+
+// legacyCollisions refuses an alias that would resolve to two options
+// in the same invocation.
+func legacyCollisions(flags, shared []Flag) []error {
+	var errs []error
+	seen := map[string]bool{}
+	for _, flag := range shared {
+		if flag.legacy != "" {
+			seen[flag.legacy] = true
+		}
+	}
+	for _, flag := range flags {
+		if flag.legacy == "" {
+			continue
+		}
+		if seen[flag.legacy] {
+			errs = append(errs, fmt.Errorf("legacy option -%s is declared twice", flag.legacy))
+		}
+		seen[flag.legacy] = true
 	}
 	return errs
 }
@@ -107,8 +142,8 @@ func (tool *Tool) optionTable(name string) map[string]Flag {
 			if short := flag.declared.Short(); short != "" {
 				lookup[short] = flag
 			}
-			if flag.legacy {
-				lookup["-"+flag.declared.Name()] = flag
+			if flag.legacy != "" {
+				lookup["-"+flag.legacy] = flag
 			}
 		}
 	}
@@ -138,8 +173,8 @@ func canonicalOptions(words []string, lookup map[string]Flag, text bool) []strin
 		}
 		key, _, attached := strings.Cut(word, "=")
 		flag, found := lookup[key]
-		if flag.legacy && key == "-"+flag.declared.Name() {
-			out[len(out)-one] = "-" + word
+		if flag.legacy != "" && key == "-"+flag.legacy {
+			out[len(out)-one] = flag.declared.Long() + strings.TrimPrefix(word, key)
 		}
 		if !found && !strings.HasPrefix(word, "--") {
 			// A short value takes the remainder of its cluster, or the next word.
@@ -167,4 +202,4 @@ func canonicalOptions(words []string, lookup map[string]Flag, text bool) []strin
 }
 
 // needsTranslation reports whether pflag needs compatibility spellings expanded.
-func (flag Flag) needsTranslation() bool { return flag.optional || flag.legacy }
+func (flag Flag) needsTranslation() bool { return flag.optional || flag.legacy != "" }

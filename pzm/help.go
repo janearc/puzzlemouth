@@ -77,31 +77,53 @@ func (tool *Tool) verbHelp(each declaredVerb) string {
 	if saved, ok := tool.plan.verbPages.Load(name); ok {
 		return saved.(string)
 	}
-	page := tool.renderVerbHelp(each)
-	if args := tool.arguments[each.verb.Name()]; len(args) > none && args[len(args)-one].text {
-		page += "put options before the first positional word; quote shell metacharacters in text\n"
+	page := tool.renderVerbSynopsis(each)
+	if details := strings.TrimSpace(each.verb.Page()); details != "" {
+		page += "\n" + details + "\n"
 	}
 	tool.plan.verbPages.Store(name, page)
 	return page
 }
 
-// renderVerbHelp describes one verb's arguments, flags and effects.
-func (tool *Tool) renderVerbHelp(each declaredVerb) string {
+// renderVerbSynopsis describes one verb's arguments, flags and effects.
+func (tool *Tool) renderVerbSynopsis(each declaredVerb) string {
 	also := fmt.Sprintf("%s %s", tool.name, each.verb.Long())
 	if each.verb.Short() != "" {
 		also += fmt.Sprintf(" or %s %s", tool.name, each.verb.Short())
 	}
 	usage := each.verb.Name() + " [ARGS]"
-	if args, ok := tool.arguments[each.verb.Name()]; ok {
+	if args, ok := tool.positions(each.verb.Name()); ok {
 		usage = strings.TrimSpace(each.verb.Name() + " " + argumentUsage(args))
 	}
 	page := fmt.Sprintf("%s %s: %s\nthe same as %s\n", tool.name,
-		usage, each.verb.Help(), also) +
+		usage, each.verb.Help(), also) + factLines(each.verb.Facts()) +
 		flagLines(each.allFlags())
 	if some(tool.flags) {
 		page += "and for every verb:\n" + flagLines(tool.flags)
 	}
+	if args, _ := tool.positions(each.verb.Name()); len(args) > none && args[len(args)-one].text {
+		page += "put options before the first positional word; quote shell metacharacters in text\n"
+	}
 	return page
+}
+
+// factLines are what a verb's --help says of its facts before it is run:
+// that it runs until a person ends it, and so its --share is not measured,
+// or that its heavy work runs in another process.
+func factLines(facts verb.Facts) string {
+	var said strings.Builder
+	if facts.RunsUntilEnded() {
+		said.WriteString("it runs until a person ends it")
+		if facts.Heavy() {
+			said.WriteString(", so its --share is not measured")
+		}
+		said.WriteString("\n")
+	}
+	if facts.Delegates() {
+		said.WriteString("its heavy work runs in another process, " +
+			"which it waits on\n")
+	}
+	return said.String()
 }
 
 // usage shows the flag's accepted spellings and value syntax.
@@ -110,8 +132,8 @@ func usage(flag Flag) string {
 	if flag.declared.Short() != "" {
 		said += ", " + flag.declared.Short()
 	}
-	if flag.legacy {
-		said += ", -" + flag.declared.Name()
+	if flag.legacy != "" {
+		said += ", -" + flag.legacy
 	}
 	if flag.optional {
 		return said + " [VALUE]"
@@ -160,8 +182,12 @@ func (tool *Tool) renderAgentHelp() string {
 			called += " " + each.verb.Short()
 		}
 		fmt.Fprintf(&page, "verb %s: %s\n", called, each.verb.Help())
-		if args, ok := tool.arguments[each.verb.Name()]; ok {
-			fmt.Fprintf(&page, "args %s: %s\n", each.verb.Name(), argumentUsage(args))
+		if args, ok := tool.positions(each.verb.Name()); ok {
+			usage := argumentUsage(args)
+			if usage == "" {
+				usage = "(none)"
+			}
+			fmt.Fprintf(&page, "args %s: %s\n", each.verb.Name(), usage)
 			if len(args) > none && args[len(args)-one].text {
 				fmt.Fprintf(&page, "text %s: put options first; pass literal argv or quote text for the shell\n", each.verb.Name())
 			}

@@ -49,7 +49,7 @@ func TestFilesOwnTheirMeasuredSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fmt.Sprint(original.Value()) != "6.84" || fmt.Sprint(changed.Value()) != "7.04" || original.From() == changed.From() {
+	if fmt.Sprint(original.Value) != "6.84" || fmt.Sprint(changed.Value) != "7.04" || original.From == changed.From {
 		t.Fatal("files share a number or its source")
 	}
 }

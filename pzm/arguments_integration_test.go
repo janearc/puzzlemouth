@@ -137,6 +137,37 @@ func writePositions(call pzm.Call) error {
 	return err
 }
 
+func TestCommandAroundRunsAfterValidation(t *testing.T) {
+	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
+	var setup, handler callCount
+	tool.Declare(pzm.NewCommand("read", "read a file", "# read\n\nRead the file once.",
+		"Example_read", readsOnly, handler.record).WithArguments(pzm.Word("FILE")).
+		Around(func(name verb.Name, next pzm.Do) pzm.Do {
+			if name != "read" {
+				t.Fatalf("wrapper got %q", name)
+			}
+			return func(call pzm.Call) error {
+				setup++
+				return next(call)
+			}
+		}))
+	for _, args := range [][]string{{"read"}, {"read", "one", "two"}} {
+		if code, _, _ := run(tool, args...); code != exitRefused {
+			t.Fatalf("%v returned %d", args, code)
+		}
+	}
+	if code, out, _ := run(tool, "read", "--help"); code != exitOK ||
+		!strings.Contains(out, "read FILE") || !strings.Contains(out, "Read the file once.") {
+		t.Fatalf("help returned %d, %q", code, out)
+	}
+	if setup != 0 || handler != 0 {
+		t.Fatalf("help or invalid arguments ran setup %d or handler %d times", setup, handler)
+	}
+	if code, _, _ := run(tool, "read", "one"); code != exitOK || setup != 1 || handler != 1 {
+		t.Fatalf("valid call returned %d, setup %d, handler %d", code, setup, handler)
+	}
+}
+
 func leaveArgumentsUndeclared(*pzm.Tool) {}
 
 func declareOnMissingVerb(tool *pzm.Tool) { tool.Arguments("missing", pzm.Word("A")) }

@@ -51,11 +51,11 @@ func (tool *Tool) compile() {
 		if short := flag.declared.Short(); short != "" {
 			plan.meanings[short] = selector
 		}
-		if flag.legacy {
-			plan.meanings["-"+flag.declared.Name()] = selector
+		if flag.legacy != "" {
+			plan.meanings["-"+flag.legacy] = selector
+			plan.legacy[flag.legacy] = true
 		}
-		plan.legacy[flag.declared.Name()] = flag.legacy
-		plan.hasCompatibility = plan.hasCompatibility || flag.legacy || flag.optional
+		plan.hasCompatibility = plan.hasCompatibility || flag.needsTranslation()
 	}
 	plan.toolHelp = sync.OnceValue(tool.renderToolHelp)
 	plan.agentHelp = sync.OnceValue(tool.renderAgentHelp)
@@ -87,8 +87,9 @@ func (plan *compiled) registerVerb(i int, declared declaredVerb) {
 // registerOption records shared spellings and diagnoses incompatible declarations.
 func (plan *compiled) registerOption(owner string, flag Flag) {
 	keys := []string{flag.declared.Long(), flag.declared.Short()}
-	if flag.legacy {
-		keys = append(keys, "-"+flag.declared.Name())
+	if flag.legacy != "" {
+		keys = append(keys, "-"+flag.legacy)
+		plan.legacy[flag.legacy] = true
 	}
 	for _, key := range keys {
 		if key == "" {
@@ -103,6 +104,5 @@ func (plan *compiled) registerOption(owner string, flag Flag) {
 		old.owners = append(old.owners, owner)
 		plan.meanings[key] = old
 	}
-	plan.legacy[flag.declared.Name()] = plan.legacy[flag.declared.Name()] || flag.legacy
-	plan.hasCompatibility = plan.hasCompatibility || flag.legacy || flag.optional
+	plan.hasCompatibility = plan.hasCompatibility || flag.needsTranslation()
 }

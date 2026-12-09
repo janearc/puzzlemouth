@@ -9,6 +9,56 @@ import (
 	"github.com/janearc/puzzlemouth/verb"
 )
 
+func TestLegacyAliasLeavesCommandSelectorIndependent(t *testing.T) {
+	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
+	tool.Declare(pzm.NewCommand("prove", "verify a file", "# prove", "Example_prove",
+		readsOnly, doNothing).WithArguments())
+	tool.Declare(pzm.NewCommand("render", "render a set", "# render", "Example_render",
+		readsOnly, writeProofPath).WithArguments(pzm.Word("FILE")).
+		WithFlags(pzm.Value("prove-raw", verb.NoShort, "proof payload path").
+			LegacyLongAs("prove")))
+	for _, args := range [][]string{
+		{"render", "set", "-prove", "raw"},
+		{"render", "set", "-prove=raw"},
+		{"render", "--prove-raw", "raw", "set"},
+		{"-prove", "raw", "render", "set"},
+	} {
+		if code, out, errs := run(tool, args...); code != exitOK || out != "raw" || errs != "" {
+			t.Errorf("%v: %d, out %q, err %q", args, code, out, errs)
+		}
+	}
+	for _, args := range [][]string{{"prove"}, {"--prove"}} {
+		if code, out, errs := run(tool, args...); code != exitOK || out != "" || errs != "" {
+			t.Errorf("%v: %d, out %q, err %q", args, code, out, errs)
+		}
+	}
+	if code, out, _ := run(tool, "render", "-prove", "--", "set"); code != exitOK || out != "--" {
+		t.Errorf("literal delimiter as value: %d, %q", code, out)
+	}
+	if code, out, _ := run(tool, "render", "--", "-prove"); code != exitOK || out != "" {
+		t.Errorf("literal alias as argument: %d, %q", code, out)
+	}
+	if code, out, _ := run(tool, "render", "--help"); code != exitOK ||
+		!strings.Contains(out, "--prove-raw, -prove VALUE") {
+		t.Errorf("alias help: %d, %q", code, out)
+	}
+}
+
+func TestLegacyAliasCollisionRefused(t *testing.T) {
+	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
+	tool.Flags(pzm.Value("previous-proof", verb.NoShort, "previous payload").LegacyLongAs("prove"))
+	tool.Declare(forbiddenCommand("render").WithFlags(
+		pzm.Value("prove-raw", verb.NoShort, "proof payload path").LegacyLongAs("prove")))
+	if err := tool.Check(); err == nil || !strings.Contains(err.Error(), "-prove is declared twice") {
+		t.Fatalf("duplicate alias: %v", err)
+	}
+}
+
+func writeProofPath(call pzm.Call) error {
+	_, err := fmt.Fprint(call.Out(), call.Value("prove-raw"))
+	return err
+}
+
 func TestGameCompatibility(t *testing.T) {
 	tool := pzm.New("game", "checks arguments", "", "", "", "")
 	tool.Verb("history", verb.NoShort, "history", "# history", "Example_history", readsOnly, showHistory)

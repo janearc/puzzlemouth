@@ -30,10 +30,11 @@ func (each kind) String() string {
 // Flag declares one command or tool option. Use Switch, Value, OptionalValue
 // or List to construct it. Tool.Check reports errors in the declaration.
 type Flag struct {
-	optional, legacy bool
-	declared         verb.Flag
-	kind             kind
-	err              error
+	optional bool
+	legacy   string
+	declared verb.Flag
+	kind     kind
+	err      error
 }
 
 // Switch is a flag that is on when given, and takes no value: --loud.

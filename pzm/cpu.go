@@ -43,53 +43,99 @@ func (workload CPUWorkload) WithReport(report io.Writer) CPUWorkload {
 	return workload
 }
 
-// CheckShares dispatches each declared heavy verb at one quarter core. Call
-// from an isolated test process with no concurrent work. Examples includes
-// this check. On Unix, reaped child processes count as well as all threads.
+// CheckShares dispatches each declared heavy verb at one quarter core, and
+// each delegating verb with its own process measured. A verb that runs
+// until a person ends it is not run. Call from an isolated test process with
+// no concurrent work. Examples includes this check. On Unix, reaped child
+// processes count as well as all threads, except for a delegating verb.
 func (tool *Tool) CheckShares(workloads ...CPUWorkload) error {
 	if err := tool.Check(); err != nil {
 		return err
 	}
-	byName := map[string]CPUWorkload{}
-	for _, workload := range workloads {
-		name := string(workload.name)
-		if _, exists := byName[name]; exists {
-			return fmt.Errorf("duplicate CPU workload for %s", name)
-		}
-		index, ok := tool.plan.verbs[name]
-		if !ok || index >= len(tool.verbs) || !tool.verbs[index].verb.Facts().Heavy() {
-			return fmt.Errorf("CPU workload for %s has no heavy verb", name)
-		}
-		byName[name] = workload
+	byName, err := tool.workloadsByName(workloads)
+	if err != nil {
+		return err
 	}
 	for _, decl := range tool.verbs {
-		if !decl.verb.Facts().Heavy() {
-			continue
-		}
 		name := decl.verb.Name()
-		if _, ok := byName[name]; !ok {
+		if _, ok := byName[name]; !ok && decl.measured() {
 			return fmt.Errorf("heavy verb %s needs a CPUWorkload in its Examples test", name)
 		}
 	}
 	for _, decl := range tool.verbs {
-		if workload, ok := byName[decl.verb.Name()]; ok {
-			if err := tool.checkWorkload(workload, cputime.Workload); err != nil {
-				return err
-			}
+		workload, ok := byName[decl.verb.Name()]
+		if !ok {
+			continue
+		}
+		check, reading := tool.checkWorkload, cputime.Workload
+		if decl.verb.Facts().Delegates() {
+			check, reading = tool.checkDelegated, cputime.Own
+		}
+		if err := check(workload, reading); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
+// measured is whether the check runs the verb: its facts say it can be
+// measured, and its tool has not left pacing out (LegacyUnpaced).
+func (each declaredVerb) measured() bool {
+	return !each.unpaced && measuredFacts(each.verb.Facts())
+}
+
+// measuredFacts is whether the check runs a verb with these facts: a heavy
+// or delegating verb that ends without a person.
+func measuredFacts(facts verb.Facts) bool {
+	return (facts.Heavy() || facts.Delegates()) && !facts.RunsUntilEnded()
+}
+
+// workloadsByName keys the workloads by verb, refusing a second for one
+// verb and one for a verb the check does not run.
+func (tool *Tool) workloadsByName(workloads []CPUWorkload) (map[string]CPUWorkload, error) {
+	byName := map[string]CPUWorkload{}
+	for _, workload := range workloads {
+		name := string(workload.name)
+		if _, exists := byName[name]; exists {
+			return nil, fmt.Errorf("duplicate CPU workload for %s", name)
+		}
+		index, ok := tool.plan.verbs[name]
+		if !ok || index >= len(tool.verbs) {
+			return nil, fmt.Errorf("CPU workload for %s has no heavy verb", name)
+		}
+		facts := tool.verbs[index].verb.Facts()
+		if facts.RunsUntilEnded() {
+			return nil, fmt.Errorf("CPU workload for %s cannot end: %s runs until a person ends it", name, name)
+		}
+		if !tool.verbs[index].measured() {
+			return nil, fmt.Errorf("CPU workload for %s has no heavy verb", name)
+		}
+		byName[name] = workload
+	}
+	return byName, nil
+}
+
 // checkWorkload dispatches a measured invocation and counts the units its workers complete.
 func (tool *Tool) checkWorkload(workload CPUWorkload, readCPU func() (time.Duration, error)) error {
+	return tool.dispatchMeasured(workload, readCPU, workload.assess, "--share=0.25")
+}
+
+// checkDelegated dispatches a delegating verb with no --share and assesses
+// the reading of its own process, which leaves out the children it reaps.
+func (tool *Tool) checkDelegated(workload CPUWorkload, readOwn func() (time.Duration, error)) error {
+	return tool.dispatchMeasured(workload, readOwn, workload.assessOwn)
+}
+
+// dispatchMeasured runs the workload's verb with pzm's arguments first and
+// the workload's after, and assesses the CPU the reading gives.
+func (tool *Tool) dispatchMeasured(workload CPUWorkload, readCPU func() (time.Duration, error), assess assessment, given ...string) error {
 	measured := *tool
 	measured.verbs = slices.Clone(tool.verbs)
 	i := tool.plan.verbs[string(workload.name)]
-	sample := cpuSample{workload: workload, readCPU: readCPU, do: measured.verbs[i].do}
+	sample := cpuSample{workload: workload, readCPU: readCPU, do: measured.verbs[i].do, assess: assess}
 	measured.verbs[i].do = sample.run
 
-	args := append([]string{string(workload.name), "--share=0.25"}, workload.args...)
+	args := slices.Concat([]string{string(workload.name)}, given, workload.args)
 	var errs strings.Builder
 	if code := measured.RunWith(args, workload.input, workload.output, &errs); code != statusRan {
 		message := strings.TrimSpace(errs.String())
@@ -101,11 +147,16 @@ func (tool *Tool) checkWorkload(workload CPUWorkload, readCPU func() (time.Durat
 	return nil
 }
 
+// assessment judges a handler's CPU, its elapsed time and the units its
+// idlers completed.
+type assessment func(cpu, elapsed time.Duration, units uint64) error
+
 // cpuSample measures only the handler and accounts for every completed idler unit.
 type cpuSample struct {
 	workload CPUWorkload
 	readCPU  func() (time.Duration, error)
 	do       Do
+	assess   assessment
 	ran      bool
 }
 
@@ -127,7 +178,26 @@ func (sample *cpuSample) run(call Call) error {
 	if err != nil {
 		return err
 	}
-	return sample.workload.assess(end-start, elapsed, completed())
+	return sample.assess(end-start, elapsed, completed())
+}
+
+// assessOwn checks that a delegating verb's own process did no sustained
+// work. Under its minimum, a start-up burst, it has done too little to
+// judge, and passes; past it, more than the ceiling is heavy work done in
+// its own process. Units are not asked for: it has nothing to pace.
+func (workload CPUWorkload) assessOwn(cpu, elapsed time.Duration, _ uint64) error {
+	ratio := float64(cpu) / float64(elapsed)
+	if workload.report != nil {
+		if _, err := fmt.Fprintf(workload.report, "%s: own process %s CPU in %s, %.3f cores\n", workload.name, cpu, elapsed, ratio); err != nil {
+			return err
+		}
+	}
+	minimum := time.Duration(policy.Int("cpu-check-delegated-minimum-ms")) * time.Millisecond
+	ceiling := float64(policy.Int("cpu-check-ceiling-percent")) / percentPerCore
+	if cpu >= minimum && ratio > ceiling {
+		return fmt.Errorf("%s says its heavy work is another process's, but its own process used %.3f cores (%s CPU in %s): heavy work of its own is FullCPU or FullGPU", workload.name, ratio, cpu, elapsed)
+	}
+	return nil
 }
 
 // assess checks completed units, minimum CPU time and average cores used.

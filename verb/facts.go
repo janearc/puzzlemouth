@@ -70,6 +70,7 @@ const (
 	Prompt                     // asks a question
 	Passphrase                 // asks for a passphrase
 	Confirmation               // asks to go ahead
+	UntilEnded                 // runs until a person ends it
 )
 
 // Load is how hard a verb can work the machine.
@@ -77,10 +78,11 @@ type Load int
 
 // How hard a verb works the machine.
 const (
-	_       Load = iota // Zero represents an unstated fact.
-	Light               // never holds a core
-	FullCPU             // can hold a cpu at full load
-	FullGPU             // can hold the gpu at full load
+	_         Load = iota // Zero represents an unstated fact.
+	Light                 // never holds a core
+	FullCPU               // can hold a cpu at full load
+	FullGPU               // can hold the gpu at full load
+	Delegated             // waits on heavy work in another process
 )
 
 // said are the words for each stated fact, in the order they are given.
@@ -98,10 +100,13 @@ var said = struct {
 	needs: map[Person]string{NoOne: "needs no one",
 		Prompt:       "asks a person a question",
 		Passphrase:   "asks a person for a passphrase",
-		Confirmation: "asks a person to go ahead"},
+		Confirmation: "asks a person to go ahead",
+		UntilEnded:   "runs until a person ends it"},
 	load: map[Load]string{Light: "light on the machine",
 		FullCPU: "can hold a cpu at full load",
-		FullGPU: "can hold the gpu at full load"},
+		FullGPU: "can hold the gpu at full load",
+		Delegated: "light, and waits on heavy work " +
+			"in another process"},
 }
 
 // WritesAnything is whether the verb writes anywhere. pzm gives every verb
@@ -110,10 +115,23 @@ func (facts Facts) WritesAnything() bool {
 	return facts.writes != WritesNothing
 }
 
-// Heavy is whether the verb can hold a cpu or the gpu at full load. pzm
-// gives every verb that can --share.
+// Heavy is whether the verb's own process can hold a cpu or the gpu at
+// full load. pzm gives every verb that can --share.
 func (facts Facts) Heavy() bool {
-	return facts.load != Light
+	return facts.load == FullCPU || facts.load == FullGPU
+}
+
+// Delegates is whether the verb's heavy work runs in another process,
+// which it waits on. Its own process is light, and the CPU check measures
+// that.
+func (facts Facts) Delegates() bool {
+	return facts.load == Delegated
+}
+
+// RunsUntilEnded is whether the verb runs until a person ends it. The CPU
+// check cannot run it to an end, and does not run it.
+func (facts Facts) RunsUntilEnded() bool {
+	return facts.needs == UntilEnded
 }
 
 // String is the facts in words, each part after a semicolon.
@@ -141,9 +159,9 @@ func (facts Facts) refusals() []string {
 	unsaid(reaches, "whether it reaches outside the machine",
 		"ThisMachine or Outside")
 	unsaid(needs, "whether it needs a person",
-		"NoOne, Prompt, Passphrase or Confirmation")
+		"NoOne, Prompt, Passphrase, Confirmation or UntilEnded")
 	unsaid(load, "how hard it works the machine",
-		"Light, FullCPU or FullGPU")
+		"Light, FullCPU, FullGPU or Delegated")
 	if !facts.WritesAnything() && existing &&
 		facts.existing != LeavesAlone {
 		missing.refused = append(missing.refused, "it writes nothing, "+

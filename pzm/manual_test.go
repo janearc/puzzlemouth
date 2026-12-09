@@ -90,7 +90,7 @@ type manualGroup struct {
 type manualNote string
 
 // SetLine retains the tail accepted by the note declaration.
-func (note *manualNote) SetLine(line config.Line) error { *note = manualNote(line.Tail()); return nil }
+func (note *manualNote) SetLine(line config.Line) error { *note = manualNote(line.Tail); return nil }
 
 func defaultManualSettings() manualSettings { return manualSettings{} }
 

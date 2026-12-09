@@ -107,6 +107,10 @@ and GPU work need independent supervision.
 
     err := tool.Examples(os.DirFS("."), pzm.NewCPUWorkload("grind", fixtureArgs...))
 
+A verb that runs until a person ends it, and a verb whose heavy work runs
+in another process it waits on, say so in their facts. The check holds each
+as [facts](facts.md) says.
+
 ## not here
 
 - which share a lane or azazel grants: that is the granter's, not pzm's.

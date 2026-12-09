@@ -65,6 +65,7 @@ func (call Call) Output() Presentation { return call.output }
 // Tool holds a command's declarations and validates them before dispatch.
 // Complete all declarations before concurrent runs.
 type Tool struct {
+	legacyUnpaced   bool
 	libraryExamples map[string]fs.FS
 	files           fs.FS
 	arguments       map[string][]Argument
@@ -88,9 +89,10 @@ type Tool struct {
 
 // declaredVerb holds a validated verb, its flags and its handler.
 type declaredVerb struct {
-	verb  verb.Verb
-	flags []Flag
-	do    Do
+	unpaced bool
+	verb    verb.Verb
+	flags   []Flag
+	do      Do
 }
 
 // New creates a tool with its name, summary and four Game build stamps.
@@ -105,33 +107,8 @@ func New(name verb.Name, help verb.Help, build Build, built Built,
 func (tool *Tool) Verb(name verb.Name, short verb.Short, help verb.Help,
 	page verb.Page, example verb.Example, facts verb.Facts, do Do,
 	flags ...Flag) {
-	tool.invalidatePlan()
-	// Check reads the configuration and validates the help width.
-	declared, err := verb.NewWithin(verb.Unlimited, name, short, help, page,
-		example, facts)
-	if err != nil {
-		tool.refused = append(tool.refused, err)
-		return
-	}
-	if err := tool.verbRefusal(*declared, do); err != nil {
-		tool.refused = append(tool.refused, err)
-		return
-	}
-	if err := flagsRefusal(nil, flags, make(map[string]bool)); err != nil {
-		tool.refused = append(tool.refused, fmt.Errorf("verb %s: %w",
-			name, err))
-		return
-	}
-	if tool.verbSelectors == nil {
-		tool.verbSelectors = make(map[string]int)
-	}
-	tool.verbSelectors[declared.Name()] = len(tool.verbs)
-	if short := declared.Short(); short != "" {
-		tool.verbSelectors[short] = len(tool.verbs)
-	}
-	// The tool keeps its own copy: flags is the caller's to change.
-	tool.verbs = append(tool.verbs,
-		declaredVerb{*declared, slices.Clone(flags), do})
+	tool.Declare(Command{name: name, short: short, help: help, page: page,
+		example: example, facts: facts, run: do, flags: flags})
 }
 
 // Bare selects a declared verb to run when no arguments are given and both

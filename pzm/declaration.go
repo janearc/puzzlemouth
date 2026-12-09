@@ -16,7 +16,15 @@ func NewTool(name verb.Name, help verb.Help, info BuildInfo) *Tool {
 	return &Tool{name: name, help: help, plan: new(compiled), loadSettings: sync.OnceValues(readSettings), stamps: info}
 }
 
-// Command holds a verb declaration until Tool.Declare registers it.
+// LegacyUnpaced keeps heavy facts but omits CPU grants and workload
+// assertions for a tool whose handlers predate cooperative pacing.
+// Call it before declaring commands.
+func (tool *Tool) LegacyUnpaced() {
+	tool.legacyUnpaced = true
+}
+
+// Command holds
+// a verb declaration until Tool.Declare registers it.
 type Command struct {
 	name         verb.Name
 	short        verb.Short
@@ -35,6 +43,15 @@ type Command struct {
 // invalid declarations together before a handler can run.
 func NewCommand(name verb.Name, help verb.Help, page verb.Page, example verb.Example, facts verb.Facts, run Do) Command {
 	return Command{name: name, help: help, page: page, example: example, facts: facts, run: run}
+}
+
+// Around wraps the command handler. The wrapper receives the canonical
+// name and its handler runs only after syntax validation succeeds.
+func (command Command) Around(wrap func(verb.Name, Do) Do) Command {
+	if wrap != nil && command.run != nil {
+		command.run = wrap(command.name, command.run)
+	}
+	return command
 }
 
 // WithShort adds a single-letter selector for the verb.
@@ -70,7 +87,10 @@ func (command Command) WithAliases(names ...verb.Name) Command {
 
 // Declare registers a command's handler, options, arguments, aliases and example source.
 func (tool *Tool) Declare(command Command) {
-	tool.Verb(command.name, command.short, command.help, command.page, command.example, command.facts, command.run, command.flags...)
+	tool.invalidatePlan()
+	if !tool.register(command) {
+		return
+	}
 	if command.exampleFiles != nil {
 		if tool.libraryExamples == nil {
 			tool.libraryExamples = map[string]fs.FS{}
@@ -83,6 +103,38 @@ func (tool *Tool) Declare(command Command) {
 	for _, word := range command.aliases {
 		tool.Alias(word, command.name)
 	}
+}
+
+// register validates the declaration before publishing its name or selectors.
+func (tool *Tool) register(command Command) bool {
+	// Check reads the configuration and validates the help width.
+	declared, err := verb.NewWithin(verb.Unlimited, command.name,
+		command.short, command.help, command.page, command.example,
+		command.facts)
+	if err == nil {
+		err = tool.verbRefusal(*declared, command.run)
+	}
+	if err == nil {
+		if cause := flagsRefusal(nil, command.flags, make(map[string]bool)); cause != nil {
+			err = fmt.Errorf("verb %s: %w", command.name, cause)
+		}
+	}
+	if err != nil {
+		tool.refused = append(tool.refused, err)
+		return false
+	}
+
+	if tool.verbSelectors == nil {
+		tool.verbSelectors = make(map[string]int)
+	}
+	tool.verbSelectors[declared.Name()] = len(tool.verbs)
+	if short := declared.Short(); short != "" {
+		tool.verbSelectors[short] = len(tool.verbs)
+	}
+	tool.verbs = append(tool.verbs, declaredVerb{
+		verb: *declared, flags: slices.Clone(command.flags), do: command.run, unpaced: tool.legacyUnpaced,
+	})
+	return true
 }
 
 // Markdown builds a manual from the tool's commands and configuration schema.
@@ -102,7 +154,7 @@ func (tool *Tool) Markdown(examples fs.FS) (string, error) {
 		}
 	}
 	for _, declared := range tool.verbs {
-		fmt.Fprintf(&manual, "\n%s\n\n```text\n%s```\n", declared.verb.Page(), tool.verbHelp(declared))
+		fmt.Fprintf(&manual, "\n%s\n\n```text\n%s```\n", declared.verb.Page(), tool.renderVerbSynopsis(declared))
 		if examples != nil {
 			available := snippets
 			if files := tool.libraryExamples[declared.verb.Name()]; files != nil {

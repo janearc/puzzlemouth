@@ -25,7 +25,7 @@ func TestNamedWords(t *testing.T) {
 type mutableSetting struct{ Values map[string]string }
 
 func (setting *mutableSetting) SetLine(line config.Line) error {
-	setting.Values["value"] = line.Words()[onlyWord]
+	setting.Values["value"] = line.Words[onlyWord]
 	return nil
 }
 func TestLaterErrorPreservesSetterDefaults(t *testing.T) {

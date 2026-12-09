@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -195,7 +196,7 @@ func fill(into reflect.Value, how kind, line parsedLine) error {
 		}
 		into.Set(reflect.ValueOf(fresh))
 		setter := into.Addr().Interface().(LineSetter)
-		return setter.SetLine(Line{text: strings.Join(line.words, " "), tail: line.tail, at: line.at})
+		return setter.SetLine(Line{Words: slices.Clone(line.words), Tail: line.tail, At: line.at})
 	case asInt:
 		got, err := strconv.Atoi(line.words[first])
 		if err != nil {

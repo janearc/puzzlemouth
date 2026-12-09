@@ -9,6 +9,8 @@ func picked(name string) (int, bool) {
 	switch name {
 	case "cpu-check-ceiling-percent":
 		return 30, true
+	case "cpu-check-delegated-minimum-ms":
+		return 1000, true
 	case "cpu-check-minimum-ms":
 		return 100, true
 	case "cpu-child-fixture-ms":
