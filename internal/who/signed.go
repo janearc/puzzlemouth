@@ -49,11 +49,11 @@ func (signer Signer) LineNumber() int { return signer.at }
 
 // SetLine reads the signer's name and validates the Ed25519 public key in the tail.
 func (signer *Signer) SetLine(line config.Line) error {
-	wire, public, err := parseKey(line.Tail)
+	wire, public, err := parseKey(line.Tail())
 	if err != nil {
 		return err
 	}
-	*signer = Signer{name: line.Words[nameWord], wire: string(wire), public: [ed25519.PublicKeySize]byte(public), at: line.At}
+	*signer = Signer{name: line.Words()[nameWord], wire: string(wire), public: [ed25519.PublicKeySize]byte(public), at: line.At()}
 	return nil
 }
 

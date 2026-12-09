@@ -34,8 +34,8 @@ type signerStandIn struct {
 }
 
 func (signer *signerStandIn) SetLine(line config.Line) error {
-	signer.Who = line.Words[onlyWord]
-	signer.Name = line.Tail
+	signer.Who = line.Words()[onlyWord]
+	signer.Name = line.Tail()
 	return nil
 }
 
@@ -45,7 +45,7 @@ type widthStandIn int
 var errWidth = errors.New("a width is a whole number above zero")
 
 func (width *widthStandIn) SetLine(line config.Line) error {
-	got, err := strconv.Atoi(line.Words[onlyWord])
+	got, err := strconv.Atoi(line.Words()[onlyWord])
 	if err != nil || got < smallestWidth {
 		return errWidth
 	}

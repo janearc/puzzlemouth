@@ -1,8 +1,24 @@
 # changelog
 
-## v0.1.6
+## v0.1.7
+
+v0.1.6 is withdrawn: it turned `config.Line` and `numbers.Number` into
+structs of exported fields, which broke every caller of v0.1.5's methods
+(`Words`, `Tail`, `Value` and the rest), celestial v0.0.13 among them.
+v0.1.7 keeps v0.1.5's API for both, and carries v0.1.6's additions.
+
+changed:
+
+- a verb's `--help` prints its page under its flags. examples that hold a
+  verb's `--help` output take the page into their output.
 
 added:
+
+- `Tool.LegacyUnpaced` keeps a tool's heavy facts but gives its verbs no
+  `--share` and asks no workload of them.
+- `Command.Around` wraps a command's handler, which runs only after its
+  syntax is valid. `Flag.LegacyLongAs` accepts a single-dash alias for a
+  long flag, read under its canonical name.
 
 - `verb.UntilEnded` says a verb runs until a person ends it, as a window
   does. the CPU check does not run it and refuses a workload for it. its

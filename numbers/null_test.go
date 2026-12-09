@@ -20,7 +20,7 @@ func TestNullCannotBeZero(t *testing.T) {
 		}
 		entry, err := parsed.Get("sample")
 		const zeroValue = 0 // Defined by the literal zero in the input.
-		if err != nil || entry.Value != zeroValue {
+		if err != nil || entry.Value() != zeroValue {
 			t.Fatal(token, parsed, err)
 		}
 	}

@@ -34,23 +34,23 @@ func TestASoundFileIsReadByName(test *testing.T) {
 		test.Fatal(err)
 	}
 	speed, err := read.Get("continuous-speed")
-	if err != nil || speed.From == nil {
+	if err != nil || speed.From() == nil {
 		test.Fatalf("the measured number: %+v, %v", speed, err)
 	}
-	from := speed.From
-	said := fmt.Sprint(speed.Value, " ", speed.Unit, " ",
-		speed.Kind, " ", from.Key, " ", from.Page, " ", from.Text)
+	from := speed.From()
+	said := fmt.Sprint(speed.Value(), " ", speed.Unit(), " ",
+		speed.Kind(), " ", from.Key(), " ", from.Page(), " ", from.Text())
 	if said != "6.84 m s-1 m-1/2 measured nbsir-79-1910 35 6.84" {
 		test.Errorf("the measured number: %s", said)
 	}
 	deepest, err := read.Get("deepest")
-	if err != nil || deepest.By != "ada, 2026-10-18" ||
-		deepest.Kind != numbers.Picked {
+	if err != nil || deepest.By() != "ada, 2026-10-18" ||
+		deepest.Kind() != numbers.Picked {
 		test.Errorf("the picked number: %+v, %v", deepest, err)
 	}
 	var names []string
 	for _, each := range read {
-		names = append(names, each.Name)
+		names = append(names, each.Name())
 	}
 	if strings.Join(names, " ") != "continuous-speed deepest" {
 		test.Errorf("in the order written: %v", names)
@@ -65,7 +65,7 @@ func TestAFoundNumberIsTheEntryInTheList(test *testing.T) {
 		test.Fatal(err)
 	}
 	for place := range read {
-		got, err := read.Get(read[place].Name)
+		got, err := read.Get(read[place].Name())
 		if err != nil || got != &read[place] {
 			test.Errorf("entry %d: %p, want %p, %v", place, got,
 				&read[place], err)

@@ -23,7 +23,7 @@ func TestSourceExcerptSurvivesTheNumbersReader(t *testing.T) {
 		t.Fatal(err)
 	}
 	entry, err := read.Get("needle-minimum")
-	if err != nil || entry.From == nil || entry.From.Excerpt != "1-2 cm long" || entry.From.Text != "1" {
+	if err != nil || entry.From() == nil || entry.From().Excerpt() != "1-2 cm long" || entry.From().Text() != "1" {
 		t.Fatal("lost the source excerpt")
 	}
 }
