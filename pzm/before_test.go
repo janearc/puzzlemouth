@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -99,6 +101,15 @@ func line(name string, words []string, quiet bool, roots string,
 
 // Two verbs may declare a flag alike. It is read before either verb. It
 // goes to the verb that runs.
+//
+//	tests: Tool.Verb, pzm.Switch, pzm.Value, Tool.Run
+//	behaviour: a flag two verbs declare alike is read before the verb and given to the one that runs
+//	ft:id=pzm.before.a_flag_two_verbs_share_is_read_before_the_verb
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAFlagTwoVerbsShareIsReadBeforeTheVerb(t *testing.T) {
 	on := map[string]string{"same": "on"}
 	via := map[string]string{"via": "cy"}
@@ -131,6 +142,16 @@ func TestAFlagTwoVerbsShareIsReadBeforeTheVerb(t *testing.T) {
 // Anti-tests: a verb's flag before the verb is refused. That holds when
 // the verb after it does not declare the flag. It holds whatever the
 // value is. It holds when the verbs disagree on the flag. Nothing runs.
+//
+//	tests: Tool.Run
+//	behaviour: a verb's flag that the verb after it cannot take is refused before anything runs
+//	anti-test of: TestAFlagTwoVerbsShareIsReadBeforeTheVerb
+//	ft:id=pzm.before.a_verbs_flag_before_another_verb_is_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAVerbsFlagBeforeAnotherVerbIsRefused(t *testing.T) {
 	for _, each := range []struct{ args, says string }{
 		{"-s plain", "-s is tidy's and look's, not plain's"},
@@ -404,6 +425,15 @@ func checkMix(t *rapid.T, own bool) {
 // Only the verb after them ever runs. Another verb's flag refuses the
 // call. So does a flag the verbs disagree on. No verb named by a value
 // is run.
+//
+//	tests: Tool.Run, pzm.Switch, pzm.Value
+//	behaviour: flags before the verb never run a verb named by a value; a foreign flag refuses the call
+//	ft:id=pzm.before.a_verb_named_by_a_value_never_runs
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAVerbNamedByAValueNeverRuns(t *testing.T) {
 	rapid.Check(t, checkAnyFlags)
 }
@@ -413,6 +443,16 @@ func checkAnyFlags(t *rapid.T) { checkMix(t, false) }
 
 // Anti-test of the one above. Every flag is the tool's or the verb's.
 // Then the verb after them runs with every value as given.
+//
+//	tests: Tool.Run, pzm.Switch, pzm.Value
+//	behaviour: a verb's own flags and the tool's reach it with their values from before the verb
+//	anti-test of: TestAVerbNamedByAValueNeverRuns
+//	ft:id=pzm.before.the_verb_runs_with_the_flags_that_are_its_own
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestTheVerbRunsWithTheFlagsThatAreItsOwn(t *testing.T) {
 	rapid.Check(t, checkOwnFlags)
 }
@@ -422,6 +462,15 @@ func checkOwnFlags(t *rapid.T) { checkMix(t, true) }
 
 // Anti-tests: after the verb a flag two verbs declare differently is that
 // verb's, and the verb runs. Only before it can the flag not be read.
+//
+//	tests: Tool.Run, pzm.Switch, pzm.Value
+//	behaviour: a flag the verbs declare differently takes the running verb's meaning after the verb
+//	ft:id=pzm.before.a_flag_the_verbs_disagree_on_is_the_verbs_after_it
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAFlagTheVerbsDisagreeOnIsTheVerbsAfterIt(t *testing.T) {
 	for args, want := range map[string]string{
 		"tidy -x": line("tidy", []string{}, false, "",

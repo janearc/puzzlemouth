@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzmtest_test
 
 import (
@@ -12,6 +14,17 @@ import (
 	"github.com/janearc/puzzlemouth/pzmtest"
 )
 
+// TestProjectGateChecksStrictExpectationsAndImports
+//
+//	tests: pzmtest.CheckProject
+//	behaviour: stale mocks, relaxed expectations and a flag import each fail the gate
+//	ft:id=pzmtest.mocks.project_gate_checks_strict_expectations_and_imports
+//	ft:role=correctness
+//	ft:inputs=temp-files;env;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestProjectGateChecksStrictExpectationsAndImports(t *testing.T) {
 	module := newModule(t, "checkfixture.local")
 	dir := module.dir
@@ -45,6 +58,17 @@ func TestProjectGateChecksStrictExpectationsAndImports(t *testing.T) {
 	}
 }
 
+// TestMockCheckReportsAllSourceErrorsBeforeGeneration
+//
+//	tests: pzmtest.Mocks
+//	behaviour: every source error is reported and generated files are left alone
+//	ft:id=pzmtest.mocks.mock_check_reports_all_source_errors_before_generation
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestMockCheckReportsAllSourceErrorsBeforeGeneration(t *testing.T) {
 	dir := t.TempDir()
 	for name, body := range map[string]string{"go.mod": "module errors.local\ngo 1.27.3\n", "a.go": "package sample\nconst a = missingA\n", "b.go": "package sample\nconst b = missingB\n"} {
@@ -69,6 +93,17 @@ func TestMockCheckReportsAllSourceErrorsBeforeGeneration(t *testing.T) {
 
 }
 
+// TestLastRemovedInterfaceLeavesAnObsoleteMock
+//
+//	tests: pzmtest.Mocks
+//	behaviour: a leftover mock is reported by a check and removed by an update
+//	ft:id=pzmtest.mocks.last_removed_interface_leaves_an_obsolete_mock
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestLastRemovedInterfaceLeavesAnObsoleteMock(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "pzm_mocks_removed_test.go")
@@ -125,6 +160,17 @@ func (module moduleFixture) write(file, body string) {
 	}
 }
 
+// TestMissingModuleDirectory
+//
+//	tests: pzmtest.Mocks
+//	behaviour: a module directory that does not exist is an error
+//	ft:id=pzmtest.mocks.missing_module_directory
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestMissingModuleDirectory(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "absent")
 	if err := pzmtest.Mocks(t.Context(), dir, false); err == nil {
@@ -134,6 +180,16 @@ func TestMissingModuleDirectory(t *testing.T) {
 
 // TestGeneratedMocksVerifyDispatchedCalls compiles a consumer against this
 // checkout. Its control runs --help, bypassing a required mock call.
+//
+//	tests: pzmtest.Mocks
+//	behaviour: generated mocks pass a made call and report a missing one
+//	ft:id=pzmtest.mocks.generated_mocks_verify_dispatched_calls
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/mockconsumer;temp-files;env;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestGeneratedMocksVerifyDispatchedCalls(t *testing.T) {
 	module := newModule(t, "mockconsumer.local")
 	root, err := filepath.Abs("..")

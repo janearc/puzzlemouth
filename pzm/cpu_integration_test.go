@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 //go:build windows || darwin || linux || freebsd || netbsd || openbsd || dragonfly
 
 package pzm_test
@@ -23,6 +25,16 @@ import (
 // Each measurement runs in its own process so parallel tests cannot spend
 // CPU in the accounting interval. The third fixture idles one token unit
 // then does the remaining real work outside the idler.
+//
+//	tests: Tool.CheckShares, CPUWorkload.WithStreams, Call.Share
+//	behaviour: real hashing passes the share check only when its idler paces all of the work
+//	ft:id=pzm.cpu_integration.real_cpu_enforcement
+//	ft:role=correctness
+//	ft:inputs=env;child-process
+//	ft:constraints=wall-clock;build-tags:windows,darwin,linux,freebsd,netbsd,openbsd,dragonfly
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestRealCPUEnforcement(t *testing.T) {
 	mode := os.Getenv("PZM_TEST_CPU_FIXTURE")
 	if mode == "" {
@@ -66,6 +78,17 @@ func TestRealCPUEnforcement(t *testing.T) {
 	}
 }
 
+// TestCPUWorkloadDeclarationAndDispatchErrors
+//
+//	tests: Tool.CheckShares, pzm.NewCPUWorkload, CPUWorkload.WithStreams
+//	behaviour: missing, duplicate, misnamed, failing and undispatched workloads each fail the check
+//	ft:id=pzm.cpu_integration.cpu_workload_declaration_and_dispatch_errors
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic;build-tags:windows,darwin,linux,freebsd,netbsd,openbsd,dragonfly
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestCPUWorkloadDeclarationAndDispatchErrors(t *testing.T) {
 	tool := pzm.New("sample", "sample", "", "", "", "")
 	heavy := verb.NewFacts(verb.WritesNothing, verb.LeavesAlone, verb.ThisMachine, verb.NoOne, verb.FullCPU)

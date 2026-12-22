@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzmtest_test
 
 import (
@@ -33,6 +35,17 @@ func (probe fatalProbe) Fatal(args ...any) {
 	panic(diagnostic(message))
 }
 
+// TestE2ERunnerDiagnostics
+//
+//	tests: pzmtest.BuildE2E
+//	behaviour: bad names, packages, builds and runs each end in a fatal message saying why
+//	ft:id=pzmtest.fatal.e2_e_runner_diagnostics
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestE2ERunnerDiagnostics(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\nfunc main(){}"), 0600); err != nil {

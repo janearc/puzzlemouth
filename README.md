@@ -1,5 +1,7 @@
 # puzzlemouth
 
+![puzzlemouth: do what you're told. agents: provenance, verbs, help, compliance.](doc/assets/banner.png)
+
 ## what is a.. what?
 
 do you ever feel like you're talking to an agent and you don't understand what

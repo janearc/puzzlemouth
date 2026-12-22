@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm
 
 import (
@@ -18,6 +20,17 @@ const endReading = 2
 // independent of the implementation's conversion from percent to cores.
 const onePercentOfSecond = 10 * time.Millisecond
 
+// TestShareMeasurementThresholds
+//
+//	tests: CPUWorkload.assess, Tool.CheckShares
+//	behaviour: a reading passes only with units, the minimum CPU time and cores at or under the ceiling
+//	ft:id=pzm.cpu_limits.share_measurement_thresholds
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestShareMeasurementThresholds(t *testing.T) {
 	minimum := time.Duration(policy.Int("cpu-check-minimum-ms")) * time.Millisecond
 	ceiling := onePercentOfSecond * time.Duration(policy.Int("cpu-check-ceiling-percent"))
@@ -52,6 +65,16 @@ func TestShareMeasurementThresholds(t *testing.T) {
 // burst at a whole core among them, and at the ceiling; past the ceiling,
 // once it has used the minimum, it is doing sustained heavy work itself
 // and is refused.
+//
+//	tests: CPUWorkload.assessOwn
+//	behaviour: own-process CPU is refused only once it reaches the minimum and exceeds the ceiling
+//	ft:id=pzm.cpu_limits.own_measurement_thresholds
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-09
 func TestOwnMeasurementThresholds(t *testing.T) {
 	minimum := time.Duration(policy.Int("cpu-check-delegated-minimum-ms")) * time.Millisecond
 	// The elapsed time at which the minimum is just over the ceiling.
@@ -73,6 +96,17 @@ func TestOwnMeasurementThresholds(t *testing.T) {
 	}
 }
 
+// TestCPUAccountingFailureFailsTheConsumingWorkload
+//
+//	tests: Tool.checkWorkload
+//	behaviour: a failed CPU reading fails the workload, and a failed first reading stops the handler
+//	ft:id=pzm.cpu_limits.cpu_accounting_failure_fails_the_consuming_workload
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestCPUAccountingFailureFailsTheConsumingWorkload(t *testing.T) {
 	for failOn := one; failOn <= endReading; failOn++ {
 		tool := NewTool("sample", "sample", BuildInfo{})

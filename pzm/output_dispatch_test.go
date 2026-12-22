@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -10,6 +12,17 @@ import (
 	"go.uber.org/mock/gomock"
 )
 
+// TestDeclaredHandlerUsesOneOutputAcrossModes
+//
+//	tests: Call.Output, Tool.RunWith
+//	behaviour: the chosen output mode shapes one handler's records
+//	ft:id=pzm.output_dispatch.declared_handler_uses_one_output_across_modes
+//	ft:role=correctness
+//	ft:inputs=inline;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestDeclaredHandlerUsesOneOutputAcrossModes(t *testing.T) {
 	t.Setenv("PZM_ASSISTIVE_OUTPUT", "")
 	tool := pzm.NewTool("out", "output tests", pzm.BuildInfo{})
@@ -44,6 +57,17 @@ func (sink *rejectSummary) Write(data []byte) (int, error) {
 	return sink.Builder.Write(data)
 }
 
+// TestSummaryWriteFailureReportsTheDispatchedVerb
+//
+//	tests: Call.Output, Tool.RunWith
+//	behaviour: a failed summary write exits 1 and names the verb
+//	ft:id=pzm.output_dispatch.summary_write_failure_reports_the_dispatched_verb
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestSummaryWriteFailureReportsTheDispatchedVerb(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	tool.Declare(pzm.NewCommand("say", "say", "# say", "Example_say", readsOnly, writeMultiwordRecord).WithArguments())
@@ -68,6 +92,16 @@ func writeMultiwordRecord(call pzm.Call) error { return call.Output().Record("",
 
 // A consumer may forward a tool's output into another presentation writer.
 // Rejection of the first record must stop the handler before its next record.
+//
+//	tests: Call.Output, Tool.Invoke
+//	behaviour: a rejected record stops the handler and exits 1
+//	ft:id=pzm.output_dispatch.dispatch_stops_on_rejected_output_record
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestDispatchStopsOnRejectedOutputRecord(t *testing.T) {
 	tool := pzm.NewTool("out", "output tests", pzm.BuildInfo{})
 	tool.Declare(pzm.NewCommand("say", "say", "# say", "Example_say", readsOnly, writeModeRecords))

@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package mockproject_test
 
 import (
@@ -12,6 +14,17 @@ import (
 	"github.com/janearc/puzzlemouth/pzmtest/internal/mockproject"
 )
 
+// TestMockGenerationAndDrift
+//
+//	tests: pzmtest.Mocks
+//	behaviour: checks catch missing, stale and obsolete mocks and updates fix them
+//	ft:id=mockproject.integration.mock_generation_and_drift
+//	ft:role=correctness
+//	ft:inputs=temp-files;env;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestMockGenerationAndDrift(t *testing.T) {
 	module := newModule(t)
 	dir := module.dir
@@ -54,6 +67,17 @@ func TestMockGenerationAndDrift(t *testing.T) {
 	}
 }
 
+// TestMockCheckReportsMissingGoTool
+//
+//	tests: pzmtest.Mocks
+//	behaviour: a module without mockgen pinned gets an error naming the module and tool
+//	ft:id=mockproject.integration.mock_check_reports_missing_go_tool
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestMockCheckReportsMissingGoTool(t *testing.T) {
 	dir := t.TempDir()
 	for name, body := range map[string]string{"go.mod": "module unpinned.local\ngo 1.27.3\n", "store.go": "package sample\ntype Store interface{Read() error}\n"} {
@@ -113,6 +137,17 @@ func newModule(t *testing.T) moduleFixture {
 	return module
 }
 
+// TestAllRelaxedCallsReportOnceInSourceOrder
+//
+//	tests: mockproject.CheckCalls
+//	behaviour: every relaxed expectation is reported once, in the order written
+//	ft:id=mockproject.integration.all_relaxed_calls_report_once_in_source_order
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestAllRelaxedCallsReportOnceInSourceOrder(t *testing.T) {
 	module := newModule(t)
 	module.write("example.go", "package fixture\n")
@@ -135,6 +170,15 @@ func TestAllRelaxedCallsReportOnceInSourceOrder(t *testing.T) {
 
 // A generated marker on its own grants no ownership to this generator.
 // Both the filename prefix and the test-file suffix must match.
+//
+//	tests: pzmtest.Mocks
+//	behaviour: only files with both the mock prefix and test suffix are removed
+//	ft:id=mockproject.integration.obsolete_sweep_leaves_similar_filenames_alone
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestObsoleteSweepLeavesSimilarFilenamesAlone(t *testing.T) {
 	mod := newModule(t)
 	mod.write("store.go", "package store\n")

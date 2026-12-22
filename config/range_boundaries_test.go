@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package config_test
 
 import (
@@ -7,6 +9,17 @@ import (
 	"github.com/janearc/puzzlemouth/config"
 )
 
+// TestRangeUsesDecimal31BitBounds
+//
+//	tests: config.NewSchema, Schema.Read
+//	behaviour: word counts up to 2147483647 are declared, and larger, malformed or inverted ones refused
+//	ft:id=config.range_boundaries.range_uses_decimal31_bit_bounds
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestRangeUsesDecimal31BitBounds(t *testing.T) {
 	type ranges struct {
 		Ten       []quiet `config:"ten,10-10" help:"exactly ten words"`

@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package verb_test
 
 import (
@@ -8,6 +10,15 @@ import (
 )
 
 // A flag says back what it was declared with; its long form is its name.
+//
+//	tests: verb.NewFlag, Flag.Name, Flag.Long, Flag.Short, Flag.Help
+//	behaviour: NewFlag keeps each declared part and allows no short flag
+//	ft:id=verb.flag.a_flag_says_what_it_was_declared_with
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-18
 func TestAFlagSaysWhatItWasDeclaredWith(t *testing.T) {
 	flag, err := verb.NewFlag(verb.DefaultHelpWidth, "dry-run", 'n', "says what it would do")
 	if err != nil {
@@ -26,6 +37,16 @@ func TestAFlagSaysWhatItWasDeclaredWith(t *testing.T) {
 
 // A flag is held to a verb's rules, and every part that fails is named
 // at once.
+//
+//	tests: verb.NewFlag
+//	behaviour: a flag's name, short and help are refused under the same rules as a verb's
+//	anti-test of: TestAFlagSaysWhatItWasDeclaredWith
+//	ft:id=verb.flag.a_flag_is_held_to_a_verbs_rules
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-18
 func TestAFlagIsHeldToAVerbsRules(t *testing.T) {
 	_, err := verb.NewFlag(verb.DefaultHelpWidth, "Dry Run", '!', "")
 	if err == nil {

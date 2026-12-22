@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package verb_test
 
 import (
@@ -44,6 +46,15 @@ func ExampleFacts() {
 
 // verb's own example passes the check it asks of every command, read
 // from this directory the way a command reads its embedded tests.
+//
+//	tests: verb.New, verb.Check
+//	behaviour: the example verb of this package passes Check against its own test files
+//	ft:id=verb.example.the_example_here
+//	ft:role=correctness
+//	ft:inputs=fixture:os.DirFS(".")
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestTheExampleHere(t *testing.T) {
 	declared, err := age()
 	if err != nil {

@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 //go:build darwin || linux || freebsd || netbsd || openbsd || dragonfly
 
 package pzm_test
@@ -38,6 +40,15 @@ func (never neverRun) run(pzm.Call) error {
 // A verb that runs until a person ends it is not run by the check and
 // needs no workload; a workload given for one is refused, and its help
 // says it runs until it is ended and that its share is not measured.
+//
+//	tests: Tool.CheckShares, Tool.Run
+//	behaviour: the share check never runs an until-ended verb, refuses it a workload and says so in help
+//	ft:id=pzm.cpu_delegated.a_verb_that_runs_until_ended_is_not_run
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic;build-tags:darwin,linux,freebsd,netbsd,openbsd,dragonfly
+//	ft:objective=none
+//	added: 2026-12-09
 func TestAVerbThatRunsUntilEndedIsNotRun(t *testing.T) {
 	tool := pzm.NewTool("viewer", "views", pzm.BuildInfo{})
 	tool.Declare(pzm.NewCommand("window", "opens a window", "# window",
@@ -61,6 +72,16 @@ func TestAVerbThatRunsUntilEndedIsNotRun(t *testing.T) {
 
 // A delegating verb has no --share, says in its help where its heavy
 // work runs, and still needs a workload.
+//
+//	tests: Tool.CheckShares, Tool.Run
+//	behaviour: a delegating verb needs a workload, takes no --share and says where its work runs
+//	ft:id=pzm.cpu_delegated.a_delegating_verb_needs_a_workload_and_has_no_share
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic;build-tags:darwin,linux,freebsd,netbsd,openbsd,dragonfly
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-09
 func TestADelegatingVerbNeedsAWorkloadAndHasNoShare(t *testing.T) {
 	tool := pzm.NewTool("jobs", "jobs", pzm.BuildInfo{})
 	tool.Declare(pzm.NewCommand("hand", "hands work on", "# hand",
@@ -84,6 +105,16 @@ func TestADelegatingVerbNeedsAWorkloadAndHasNoShare(t *testing.T) {
 // A delegating verb that waits on a busy child passes: the child's CPU is
 // the child's. A start-up burst in its own process, under its minimum,
 // passes. Sustained work of its own, past the minimum, is caught.
+//
+//	tests: Tool.CheckShares, CPUWorkload.WithReport
+//	behaviour: a child's CPU is not charged to a delegating verb, but its own sustained work is refused
+//	ft:id=pzm.cpu_delegated.a_delegating_verb_is_held_to_its_own_process
+//	ft:role=correctness
+//	ft:inputs=env;child-process
+//	ft:constraints=wall-clock;build-tags:darwin,linux,freebsd,netbsd,openbsd,dragonfly
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-09
 func TestADelegatingVerbIsHeldToItsOwnProcess(t *testing.T) {
 	burst := time.Duration(policy.Int("cpu-child-fixture-ms")) * time.Millisecond
 	if os.Getenv("PZM_TEST_DELEGATED_CHILD") == "1" {

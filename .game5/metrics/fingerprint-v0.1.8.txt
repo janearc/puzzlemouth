@@ -1,0 +1,60 @@
+fingerprint 2
+commit f242c8fc7393eb6636d1c1c32edc8b672a2d697b
+tree 1b893bfeff7d702b0007ab5b31b3c865211385e5
+dirty false
+package config code 868 tests 2912 statements 292 covered 292 coverage 100.0 declared 96 packages-passed 1
+package daemon code 318 tests 515 statements 110 covered 110 coverage 100.0 declared 7 packages-passed 1
+package daemon/internal/control code 199 tests 461 statements 59 covered 59 coverage 100.0 declared 10 packages-passed 1
+package internal/age code 29 tests 155 statements 8 covered 8 coverage 100.0 declared 4 packages-passed 1
+package internal/atomicfile code 24 tests 177 statements 8 covered 8 coverage 100.0 declared 3 packages-passed 1
+package internal/cputime code 89 tests 214 statements 13 covered 13 coverage 100.0 declared 5 packages-passed 1
+package internal/defaults code 599 tests 771 statements 280 covered 280 coverage 100.0 declared 22 packages-passed 1
+package internal/naming code 10 tests 41 statements 1 covered 1 coverage 100.0 declared 1 packages-passed 1
+package internal/policy code 100 tests 127 statements 42 covered 42 coverage 100.0 declared 2 packages-passed 1
+package internal/soleparser code 35 tests 127 statements 12 covered 12 coverage 100.0 declared 4 packages-passed 1
+package internal/who code 323 tests 1462 statements 118 covered 118 coverage 100.0 declared 40 packages-passed 1
+package numbers code 240 tests 958 statements 63 covered 63 coverage 100.0 declared 26 packages-passed 1
+package output code 202 tests 589 statements 96 covered 96 coverage 100.0 declared 15 packages-passed 1
+package output/internal/accessibility code 77 tests 103 statements 5 covered 5 coverage 100.0 declared 1 packages-passed 1
+package output/internal/text code 115 tests 139 statements 54 covered 54 coverage 100.0 declared 5 packages-passed 1
+package pzm code 3074 tests 8764 statements 1205 covered 1203 coverage 99.8 declared 202 packages-passed 1
+package pzmtest code 185 tests 570 statements 66 covered 66 coverage 100.0 declared 12 packages-passed 1
+package pzmtest/internal/mockfile code 89 tests 146 statements 44 covered 44 coverage 100.0 declared 4 packages-passed 1
+package pzmtest/internal/mockproject code 162 tests 321 statements 80 covered 80 coverage 100.0 declared 6 packages-passed 1
+package pzmtest/unit code 46 tests 93 statements 18 covered 18 coverage 100.0 declared 3 packages-passed 1
+package pzmtest/unit/internal/guest code 89 tests 113 statements 31 covered 31 coverage 100.0 declared 2 packages-passed 1
+package pzmtest/unit/internal/teststream code 153 tests 135 statements 72 covered 72 coverage 100.0 declared 5 packages-passed 1
+package share code 162 tests 605 statements 44 covered 44 coverage 100.0 declared 17 packages-passed 1
+package verb code 649 tests 1765 statements 177 covered 177 coverage 100.0 declared 49 packages-passed 1
+package visualdocs code 56 tests 254 statements 23 covered 23 coverage 100.0 declared 6 packages-passed 1
+package yamlfile code 1162 tests 2862 statements 547 covered 547 coverage 100.0 declared 100 packages-passed 1
+total code 9055 tests 24379 statements 3468 covered 3466 coverage 99.9 declared 647 packages-passed 26 packages 26
+sha256 b038669d2f04af3c11d2085fd6a0ae5131ac9c5d3e61fa5316ad18412494fd91
+
+unhashed
+timing config 0.230s
+timing daemon 0.398s
+timing daemon/internal/control 0.760s
+timing internal/age 0.297s
+timing internal/atomicfile 0.250s
+timing internal/cputime 0.806s
+timing internal/defaults 0.182s
+timing internal/naming 0.172s
+timing internal/policy 0.166s
+timing internal/soleparser 0.656s
+timing internal/who 0.766s
+timing numbers 0.199s
+timing output 0.136s
+timing output/internal/accessibility 0.299s
+timing output/internal/text 0.156s
+timing pzm 5.758s
+timing pzmtest 4.571s
+timing pzmtest/internal/mockfile 0.150s
+timing pzmtest/internal/mockproject 2.015s
+timing pzmtest/unit 1.179s
+timing pzmtest/unit/internal/guest 2.654s
+timing pzmtest/unit/internal/teststream 0.210s
+timing share 0.134s
+timing verb 0.169s
+timing visualdocs 0.309s
+timing yamlfile 0.201s

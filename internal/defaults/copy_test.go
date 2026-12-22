@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package defaults_test
 
 import (
@@ -28,6 +30,16 @@ const (
 // An opaque callback has identity and cannot be detached by copying.
 func callback() {}
 
+// TestCopyIsolatesCyclesMapsAndInterfaces
+//
+//	tests: defaults.Copy
+//	behaviour: a copy keeps cycles and shared references and does not reach the original
+//	ft:id=defaults.copy.copy_isolates_cycles_maps_and_interfaces
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestCopyIsolatesCyclesMapsAndInterfaces(t *testing.T) {
 	type node struct {
 		Next   *node
@@ -53,6 +65,17 @@ func TestCopyIsolatesCyclesMapsAndInterfaces(t *testing.T) {
 	}
 }
 
+// TestOpaqueDefaults
+//
+//	tests: defaults.Copy
+//	behaviour: channels, funcs, private references and pointer keys are refused but times copy
+//	ft:id=defaults.copy.opaque_defaults
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestOpaqueDefaults(t *testing.T) {
 	for _, value := range []any{make(chan int), callback, struct{ secret []string }{[]string{"private"}}, map[*int]string{new(int): "id"}} {
 		if _, err := defaults.Copy(value); err == nil {
@@ -66,6 +89,17 @@ func TestOpaqueDefaults(t *testing.T) {
 	}
 }
 
+// TestNestedMutableDefaults
+//
+//	tests: defaults.Copy
+//	behaviour: nested mutable or opaque values are refused or copied and nil fields stay nil
+//	ft:id=defaults.copy.nested_mutable_defaults
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestNestedMutableDefaults(t *testing.T) {
 	type private struct{ hidden any }
 	fixed, err := time.Parse(time.RFC3339, "2026-01-01T00:00:00+01:00")
@@ -103,6 +137,16 @@ func TestNestedMutableDefaults(t *testing.T) {
 	}
 }
 
+// TestSliceViewsKeepTheirLengthsAndValues
+//
+//	tests: defaults.Copy
+//	behaviour: overlapping views keep their lengths and a private array of pointers is refused
+//	ft:id=defaults.copy.slice_views_keep_their_lengths_and_values
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestSliceViewsKeepTheirLengthsAndValues(t *testing.T) {
 	base := []string{"first", "middle", "last"}
 	type views struct{ Short, Long []string }
@@ -116,6 +160,16 @@ func TestSliceViewsKeepTheirLengthsAndValues(t *testing.T) {
 	}
 }
 
+// TestTransitiveOverlapThroughEmptyViewAndCycle
+//
+//	tests: defaults.Copy
+//	behaviour: views joined through spare capacity and a cycle still share storage after copy
+//	ft:id=defaults.copy.transitive_overlap_through_empty_view_and_cycle
+//	ft:role=regression
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestTransitiveOverlapThroughEmptyViewAndCycle(t *testing.T) {
 	base := make([]any, afterFifth)
 	left, bridge, right := base[:second:third], base[second:second:fifth], base[fourth:fifth:afterFifth]

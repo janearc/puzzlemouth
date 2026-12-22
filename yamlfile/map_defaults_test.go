@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package yamlfile_test
 
 import (
@@ -13,6 +15,16 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// TestPartialMappingKeepsEntryDefaults
+//
+//	tests: yamlfile.Read
+//	behaviour: updating one field of a map entry keeps its other fields, with or without a merge
+//	ft:id=yamlfile.map_defaults.partial_mapping_keeps_entry_defaults
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/services.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestPartialMappingKeepsEntryDefaults(t *testing.T) {
 	example := fixture[serviceExamples](t, "services.json")
 	type endpoint struct{ Port, Timeout int }
@@ -24,6 +36,17 @@ func TestPartialMappingKeepsEntryDefaults(t *testing.T) {
 	}
 }
 
+// TestMapDefaultsRollbackAndOwnership
+//
+//	tests: yamlfile.Read
+//	behaviour: nested map entries roll back on error and update copies that keep shared pointers
+//	ft:id=yamlfile.map_defaults.map_defaults_rollback_and_ownership
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/services.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestMapDefaultsRollbackAndOwnership(t *testing.T) {
 	example := fixture[serviceExamples](t, "services.json")
 	type endpoint struct {
@@ -53,6 +76,16 @@ func TestMapDefaultsRollbackAndOwnership(t *testing.T) {
 	}
 }
 
+// TestInlineAndUntypedMapDefaults
+//
+//	tests: yamlfile.Read
+//	behaviour: inline and untyped maps keep the fields an update leaves out
+//	ft:id=yamlfile.map_defaults.inline_and_untyped_map_defaults
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/services.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestInlineAndUntypedMapDefaults(t *testing.T) {
 	example := fixture[serviceExamples](t, "services.json")
 	type endpoint struct{ Port, Timeout int }
@@ -84,6 +117,16 @@ func (recorder *inlineRecorder) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
+// TestMapOverlayCallsInlineReaderOnce
+//
+//	tests: yamlfile.Read
+//	behaviour: an inline unmarshaler is called once with the whole mapping during an overlay
+//	ft:id=yamlfile.map_defaults.map_overlay_calls_inline_reader_once
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/services.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestMapOverlayCallsInlineReaderOnce(t *testing.T) {
 	example := fixture[serviceExamples](t, "services.json")
 	type config struct {
@@ -98,6 +141,16 @@ func TestMapOverlayCallsInlineReaderOnce(t *testing.T) {
 	}
 }
 
+// TestConcreteMapBehindInterface
+//
+//	tests: yamlfile.Read
+//	behaviour: a named map held in an interface keeps its type, defaults and sharing
+//	ft:id=yamlfile.map_defaults.concrete_map_behind_interface
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/services.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestConcreteMapBehindInterface(t *testing.T) {
 	example := fixture[serviceExamples](t, "services.json")
 	type settings map[string]int
@@ -114,6 +167,17 @@ func TestConcreteMapBehindInterface(t *testing.T) {
 	}
 }
 
+// TestConcreteMapChecksItsKeyAndValueTypes
+//
+//	tests: yamlfile.Read
+//	behaviour: a typed map held in an interface refuses values its own types cannot take
+//	ft:id=yamlfile.map_defaults.concrete_map_checks_its_key_and_value_types
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/services.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestConcreteMapChecksItsKeyAndValueTypes(t *testing.T) {
 	example := fixture[serviceExamples](t, "services.json")
 	type doc struct{ Flags any }
@@ -134,6 +198,17 @@ func TestConcreteMapChecksItsKeyAndValueTypes(t *testing.T) {
 	}
 }
 
+// TestConcreteStructBehindInterface
+//
+//	tests: yamlfile.Read
+//	behaviour: struct values and pointers in interfaces keep defaults and refuse unknown keys
+//	ft:id=yamlfile.map_defaults.concrete_struct_behind_interface
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/services.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestConcreteStructBehindInterface(t *testing.T) {
 	example := fixture[serviceExamples](t, "services.json")
 	type endpoint struct{ Port, Timeout int }
@@ -151,6 +226,16 @@ func TestConcreteStructBehindInterface(t *testing.T) {
 	}
 }
 
+// TestConcreteMapNestedUnderArrayAndInlineField
+//
+//	tests: yamlfile.Read
+//	behaviour: a map inside an array in an inline map is updated without changing the original
+//	ft:id=yamlfile.map_defaults.concrete_map_nested_under_array_and_inline_field
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/services.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestConcreteMapNestedUnderArrayAndInlineField(t *testing.T) {
 	example := fixture[serviceExamples](t, "services.json")
 	type config struct {
@@ -168,6 +253,15 @@ func TestConcreteMapNestedUnderArrayAndInlineField(t *testing.T) {
 }
 
 // A cyclic pointer encountered before a map must not hide the map defaults.
+//
+//	tests: yamlfile.Read
+//	behaviour: a self pointer before a map does not hide the map's defaults
+//	ft:id=yamlfile.map_defaults.seeded_reader_follows_cyclic_owner_once
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/services.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestSeededReaderFollowsCyclicOwnerOnce(t *testing.T) {
 	type endpoint struct{ Port, Timeout int }
 	type config struct {
@@ -185,6 +279,16 @@ func TestSeededReaderFollowsCyclicOwnerOnce(t *testing.T) {
 	}
 }
 
+// TestNamedPointerKeepsExistingMapDefaults
+//
+//	tests: yamlfile.Read
+//	behaviour: a named pointer to a map in an interface keeps entries and leaves the original
+//	ft:id=yamlfile.map_defaults.named_pointer_keeps_existing_map_defaults
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestNamedPointerKeepsExistingMapDefaults(t *testing.T) {
 	type settings map[string]string
 	type named *settings
@@ -200,6 +304,17 @@ func TestNamedPointerKeepsExistingMapDefaults(t *testing.T) {
 	}
 }
 
+// TestSeededContainersRejectMismatchedShape
+//
+//	tests: yamlfile.Read
+//	behaviour: a sequence or mapping of the wrong shape is refused and defaults stay
+//	ft:id=yamlfile.map_defaults.seeded_containers_reject_mismatched_shape
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestSeededContainersRejectMismatchedShape(t *testing.T) {
 	settings := struct{ Fields map[string]string }{map[string]string{"keep": "old"}}
 	if err := yamlfile.Read("settings", []byte("[{fields: {keep: overwrite}}]"), &settings); err == nil || settings.Fields["keep"] != "old" {
@@ -216,6 +331,16 @@ func TestSeededContainersRejectMismatchedShape(t *testing.T) {
 
 // Independent leaf conversion errors are collected from a seeded mapping by a
 // single public read. All pre-existing entries survive the rejected update.
+//
+//	tests: yamlfile.Read
+//	behaviour: every bad value in a seeded mapping is reported and no entry changes
+//	ft:id=yamlfile.map_defaults.seeded_read_reports_every_bad_value
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestSeededReadReportsEveryBadValue(t *testing.T) {
 	original := map[string]int{"keep": singleton}
 	err := yamlfile.Read("settings", []byte("first: first-bad\nsecond: second-bad"), &original)
@@ -228,6 +353,16 @@ func TestSeededReadReportsEveryBadValue(t *testing.T) {
 	}
 }
 
+// TestSeededRawNodeRetainsNullSyntax
+//
+//	tests: yamlfile.Read
+//	behaviour: a yaml.Node field keeps a null as a null scalar through a merge document
+//	ft:id=yamlfile.map_defaults.seeded_raw_node_retains_null_syntax
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestSeededRawNodeRetainsNullSyntax(t *testing.T) {
 	var root struct{ Raw yaml.Node }
 	if err := yamlfile.Read("node", []byte("<<: {}\nraw: null"), &root); err != nil {
@@ -238,6 +373,17 @@ func TestSeededRawNodeRetainsNullSyntax(t *testing.T) {
 	}
 }
 
+// TestPointerSeedValidatesDynamicKeyAndValueTypes
+//
+//	tests: yamlfile.Read
+//	behaviour: a map behind a pointer and interface refuses a fraction for an int value
+//	ft:id=yamlfile.map_defaults.pointer_seed_validates_dynamic_key_and_value_types
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestPointerSeedValidatesDynamicKeyAndValueTypes(t *testing.T) {
 	type settings struct{ Entries any }
 	original := map[int]int{singleton: singleton}
@@ -248,6 +394,17 @@ func TestPointerSeedValidatesDynamicKeyAndValueTypes(t *testing.T) {
 	}
 }
 
+// TestRecursiveAliasProducesOneDiagnostic
+//
+//	tests: yamlfile.Read
+//	behaviour: a self referring alias is reported exactly once
+//	ft:id=yamlfile.map_defaults.recursive_alias_produces_one_diagnostic
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestRecursiveAliasProducesOneDiagnostic(t *testing.T) {
 	var values map[string]any
 	err := yamlfile.Read("mapping", []byte("<<: {}\nowner: &owner {again: *owner}"), &values)
@@ -265,6 +422,16 @@ func (record *customRecord) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
+// TestNormalizationDelegatesCustomMappings
+//
+//	tests: yamlfile.Read
+//	behaviour: yaml.Node and custom unmarshaler fields receive their mappings in a merge document
+//	ft:id=yamlfile.map_defaults.normalization_delegates_custom_mappings
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestNormalizationDelegatesCustomMappings(t *testing.T) {
 	var settings struct {
 		Raw   yaml.Node
@@ -278,6 +445,16 @@ func TestNormalizationDelegatesCustomMappings(t *testing.T) {
 	}
 }
 
+// TestExplicitValueOverridesNestedMerge
+//
+//	tests: yamlfile.Read
+//	behaviour: an explicit key hides a bad value two merges deep
+//	ft:id=yamlfile.map_defaults.explicit_value_overrides_nested_merge
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestExplicitValueOverridesNestedMerge(t *testing.T) {
 	var cfg map[bool]int
 	example := fixture[valueExamples](t, "values.json")
@@ -288,6 +465,16 @@ func TestExplicitValueOverridesNestedMerge(t *testing.T) {
 
 // yaml.v3 captures syntax in a yaml.Node value. A pointer-shaped field is
 // decoded as an ordinary Go struct and must refuse unknown YAML keys.
+//
+//	tests: yamlfile.Read
+//	behaviour: a pointer to yaml.Node is decoded as a struct and refuses unknown keys
+//	ft:id=yamlfile.map_defaults.node_pointer_rejects_unknown_keys_with_and_without_merge
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestNodePointerRejectsUnknownKeysWithAndWithoutMerge(t *testing.T) {
 	for _, doc := range []string{"raw: {custom: true}", "<<: {}\nraw: {custom: true}"} {
 		var settings struct{ Raw *yaml.Node }
@@ -298,6 +485,17 @@ func TestNodePointerRejectsUnknownKeysWithAndWithoutMerge(t *testing.T) {
 	}
 }
 
+// TestTypedMergeRejectsEveryInvalidSource
+//
+//	tests: yamlfile.Read
+//	behaviour: a merge of a scalar or a nested sequence is refused and fills nothing
+//	ft:id=yamlfile.map_defaults.typed_merge_rejects_every_invalid_source
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestTypedMergeRejectsEveryInvalidSource(t *testing.T) {
 	for _, example := range []struct{ doc, want string }{
 		{"source: &scalar text\nmap: {<<: *scalar}", "expected a map for YAML merge"},
@@ -311,6 +509,17 @@ func TestTypedMergeRejectsEveryInvalidSource(t *testing.T) {
 	}
 }
 
+// TestPrivateAndIgnoredFieldsRejectUpdate
+//
+//	tests: yamlfile.Read
+//	behaviour: private and dash tagged fields cannot be set, while other fields still can
+//	ft:id=yamlfile.map_defaults.private_and_ignored_fields_reject_update
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestPrivateAndIgnoredFieldsRejectUpdate(t *testing.T) {
 	for _, key := range []string{"private", "-"} {
 		var cfg struct {
@@ -328,6 +537,16 @@ func TestPrivateAndIgnoredFieldsRejectUpdate(t *testing.T) {
 	}
 }
 
+// TestNormalizedStructHonorsLegacyBareTag
+//
+//	tests: yamlfile.Read
+//	behaviour: a bare struct tag names the field in a merge document
+//	ft:id=yamlfile.map_defaults.normalized_struct_honors_legacy_bare_tag
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestNormalizedStructHonorsLegacyBareTag(t *testing.T) {
 	typ := reflect.StructOf([]reflect.StructField{{Name: "Public", Type: reflect.TypeFor[string](), Tag: reflect.StructTag("legacy")}})
 	var settings any = reflect.New(typ).Interface()
@@ -336,6 +555,16 @@ func TestNormalizedStructHonorsLegacyBareTag(t *testing.T) {
 	}
 }
 
+// TestKeysDifferingOnlyByYAMLTypeFromMergeSequence
+//
+//	tests: yamlfile.Read
+//	behaviour: merged string and int keys with one spelling stay separate
+//	ft:id=yamlfile.map_defaults.keys_differing_only_by_yaml_type_from_merge_sequence
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestKeysDifferingOnlyByYAMLTypeFromMergeSequence(t *testing.T) {
 	var data map[any]string
 	example := fixture[valueExamples](t, "values.json")
@@ -357,6 +586,16 @@ func (record *legacyRecord) UnmarshalYAML(decode func(any) error) error {
 	return nil
 }
 
+// TestNormalizationDelegatesLegacyMappings
+//
+//	tests: yamlfile.Read
+//	behaviour: a callback style unmarshaler receives its mapping in a merge document
+//	ft:id=yamlfile.map_defaults.normalization_delegates_legacy_mappings
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestNormalizationDelegatesLegacyMappings(t *testing.T) {
 	var cfg struct{ Record legacyRecord }
 	if err := yamlfile.Read("settings", []byte("<<: {}\nrecord: {external: accepted}"), &cfg); err != nil || cfg.Record.Captured != "accepted" {
@@ -364,6 +603,16 @@ func TestNormalizationDelegatesLegacyMappings(t *testing.T) {
 	}
 }
 
+// TestQuotedMergeSpellingIsAnOrdinaryKey
+//
+//	tests: yamlfile.Read
+//	behaviour: a quoted merge operator is an ordinary key
+//	ft:id=yamlfile.map_defaults.quoted_merge_spelling_is_an_ordinary_key
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestQuotedMergeSpellingIsAnOrdinaryKey(t *testing.T) {
 	values := map[string]string{"original": "keep"}
 	if err := yamlfile.Read("settings", []byte("'<<': ordinary"), &values); err != nil || values["<<"] != "ordinary" || values["original"] != "keep" {
@@ -371,6 +620,17 @@ func TestQuotedMergeSpellingIsAnOrdinaryKey(t *testing.T) {
 	}
 }
 
+// TestExactScalarTypesAtIntegerKindBoundaries
+//
+//	tests: yamlfile.Read
+//	behaviour: whole floats fill signed ints and a fraction is refused for uintptr
+//	ft:id=yamlfile.map_defaults.exact_scalar_types_at_integer_kind_boundaries
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestExactScalarTypesAtIntegerKindBoundaries(t *testing.T) {
 	var signed struct{ Count int64 }
 	if err := yamlfile.Read("number", []byte("count: -9.0"), &signed); err != nil || signed.Count != -int64(fixture[valueExamples](t, "values.json").UpdatedCount) {
@@ -385,6 +645,17 @@ func TestExactScalarTypesAtIntegerKindBoundaries(t *testing.T) {
 	}
 }
 
+// TestSequenceNormalizesEffectiveEntriesAndChecksArraySeeds
+//
+//	tests: yamlfile.Read
+//	behaviour: array seeds are type checked and merges inside sequences take effect
+//	ft:id=yamlfile.map_defaults.sequence_normalizes_effective_entries_and_checks_array_seeds
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestSequenceNormalizesEffectiveEntriesAndChecksArraySeeds(t *testing.T) {
 	type settings struct{ Entries any }
 	var cfg struct{ Rows [singleton]settings }
@@ -403,6 +674,17 @@ func TestSequenceNormalizesEffectiveEntriesAndChecksArraySeeds(t *testing.T) {
 	}
 }
 
+// TestAliasesAndBinaryKeysResolveToTheirDestinationNames
+//
+//	tests: yamlfile.Read
+//	behaviour: alias and binary keys resolve to field names and collide with plain spellings
+//	ft:id=yamlfile.map_defaults.aliases_and_binary_keys_resolve_to_their_destination_names
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestAliasesAndBinaryKeysResolveToTheirDestinationNames(t *testing.T) {
 	for _, key := range []string{"!!binary dGFyZ2V0", "*label"} {
 		raw := "<<: {}\nsource: &label target\n" + key + ": selected"
@@ -417,6 +699,17 @@ func TestAliasesAndBinaryKeysResolveToTheirDestinationNames(t *testing.T) {
 	}
 }
 
+// TestInlineMapValidatesExistingDynamicEntries
+//
+//	tests: yamlfile.Read
+//	behaviour: an existing typed map in an inline map refuses a fraction, even under an empty key
+//	ft:id=yamlfile.map_defaults.inline_map_validates_existing_dynamic_entries
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestInlineMapValidatesExistingDynamicEntries(t *testing.T) {
 	type config struct {
 		Extra map[string]any `yaml:",inline"`
@@ -432,6 +725,16 @@ func TestInlineMapValidatesExistingDynamicEntries(t *testing.T) {
 	}
 }
 
+// TestNormalizationBudgetGrowsWithInput
+//
+//	tests: yamlfile.Read
+//	behaviour: a merge document larger than the minimum budget is still read
+//	ft:id=yamlfile.map_defaults.normalization_budget_grows_with_input
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestNormalizationBudgetGrowsWithInput(t *testing.T) {
 	// Parsing this many ordinary values exceeds the small-document allowance by
 	// itself. A sufficiently large document must receive its per-node allowance.
@@ -443,6 +746,17 @@ func TestNormalizationBudgetGrowsWithInput(t *testing.T) {
 	}
 }
 
+// TestOnlyImmediateInlineMapOwnsUnmatchedKeys
+//
+//	tests: yamlfile.Read
+//	behaviour: an inline map nested in an inline struct does not take unknown keys
+//	ft:id=yamlfile.map_defaults.only_immediate_inline_map_owns_unmatched_keys
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestOnlyImmediateInlineMapOwnsUnmatchedKeys(t *testing.T) {
 	type nested struct {
 		Extra map[string]string `yaml:",inline"`
@@ -459,6 +773,16 @@ func TestOnlyImmediateInlineMapOwnsUnmatchedKeys(t *testing.T) {
 	}
 }
 
+// TestMergeTagNeedsItsDefinedSpelling
+//
+//	tests: yamlfile.Read
+//	behaviour: a merge tag on another spelling is an ordinary key
+//	ft:id=yamlfile.map_defaults.merge_tag_needs_its_defined_spelling
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestMergeTagNeedsItsDefinedSpelling(t *testing.T) {
 	original := map[string]string{"keep": "old"}
 	err := yamlfile.Read("settings", []byte("!!merge other: ordinary"), &original)

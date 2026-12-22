@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package mockproject_test
 
 import (
@@ -13,6 +15,17 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
+// TestProjectChecksPreserveGoLoaderErrors
+//
+//	tests: mockproject.CheckCalls, pzmtest.Mocks
+//	behaviour: missing directories and type errors come back from the checks
+//	ft:id=mockproject.discovery.project_checks_preserve_go_loader_errors
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestProjectChecksPreserveGoLoaderErrors(t *testing.T) {
 	root := t.TempDir()
 	for _, check := range []func(context.Context, string) error{
@@ -36,6 +49,17 @@ func TestProjectChecksPreserveGoLoaderErrors(t *testing.T) {
 	}
 }
 
+// TestMockGenerationPreservesChangesToDiscoveredSources
+//
+//	tests: mockproject.Sync
+//	behaviour: a source broken or moved after loading makes Sync fail with the cause
+//	ft:id=mockproject.discovery.mock_generation_preserves_changes_to_discovered_sources
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestMockGenerationPreservesChangesToDiscoveredSources(t *testing.T) {
 	dir := t.TempDir()
 	source := filepath.Join(dir, "api.go")

@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package guest_test
 
 import (
@@ -15,6 +17,17 @@ import (
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
+// TestGuestReportsWASIInitializationFailure
+//
+//	tests: guest.Run
+//	behaviour: a runtime that already holds WASI makes Run fail with no output
+//	ft:id=guest.guest.guest_reports_wasi_initialization_failure
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestGuestReportsWASIInitializationFailure(t *testing.T) {
 	ctx := t.Context()
 	runtime := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfigInterpreter())
@@ -28,6 +41,17 @@ func TestGuestReportsWASIInitializationFailure(t *testing.T) {
 	}
 }
 
+// TestGuestRestrictions
+//
+//	tests: guest.Run
+//	behaviour: guest tests are stopped at disk, network and process calls and failures reported
+//	ft:id=guest.guest.guest_restrictions
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/isolation;temp-files;env;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestGuestRestrictions(t *testing.T) {
 	sample := compileGuest(t)
 	var log strings.Builder

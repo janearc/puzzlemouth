@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package yamlfile_test
 
 import (
@@ -18,6 +20,16 @@ const fixtureSchema = `{
  "required":["count"],"properties":{"count":{"type":"integer","minimum":1,"maximum":5000}}}}
 }`
 
+// TestSchemaValidatesYAMLAndRetainsItsLines
+//
+//	tests: yamlfile.NewSchema, Schema.Read
+//	behaviour: a valid document is returned as a node tree with source lines
+//	ft:id=yamlfile.schema.schema_validates_yaml_and_retains_its_lines
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-11-03
 func TestSchemaValidatesYAMLAndRetainsItsLines(t *testing.T) {
 	schema, err := yamlfile.NewSchema("https://example.test/scene.json", []byte(fixtureSchema))
 	if err != nil {
@@ -33,6 +45,17 @@ func TestSchemaValidatesYAMLAndRetainsItsLines(t *testing.T) {
 	}
 }
 
+// TestSchemaRejectsWrongKeysValuesAndAmbiguousDocuments
+//
+//	tests: yamlfile.NewSchema, Schema.Read
+//	behaviour: bad values, unknown or repeated keys and extra documents are refused by file name
+//	anti-test of: TestSchemaValidatesYAMLAndRetainsItsLines
+//	ft:id=yamlfile.schema.schema_rejects_wrong_keys_values_and_ambiguous_documents
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-11-03
 func TestSchemaRejectsWrongKeysValuesAndAmbiguousDocuments(t *testing.T) {
 	schema, err := yamlfile.NewSchema("https://example.test/scene.json", []byte(fixtureSchema))
 	if err != nil {
@@ -50,6 +73,17 @@ func TestSchemaRejectsWrongKeysValuesAndAmbiguousDocuments(t *testing.T) {
 	}
 }
 
+// TestSchemaErrorsLocateTheInvalidValue
+//
+//	tests: yamlfile.NewSchema, Schema.Read
+//	behaviour: a validation error gives the file and line of the bad value
+//	ft:id=yamlfile.schema.schema_errors_locate_the_invalid_value
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-11-03
 func TestSchemaErrorsLocateTheInvalidValue(t *testing.T) {
 	schema, _ := yamlfile.NewSchema("https://example.test/scene.json", []byte(fixtureSchema))
 	_, err := schema.Read("bad.yaml", []byte("scene:\n  count: 0"))
@@ -61,6 +95,16 @@ func TestSchemaErrorsLocateTheInvalidValue(t *testing.T) {
 // a reference out of the schema is refused by jsonschema itself: loading
 // that url fails as a scheme it has no loader for, and nothing is read.
 // LoadURLError does not unwrap, so its Err is looked at by hand.
+//
+//	tests: yamlfile.NewSchema
+//	behaviour: a reference to a file or web address is refused as an unsupported scheme
+//	ft:id=yamlfile.schema.schema_cannot_load_external_files_or_ur_ls
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-11-03
 func TestSchemaCannotLoadExternalFilesOrURLs(t *testing.T) {
 	for _, ref := range []string{"https://example.test/private.json",
 		"file:///etc/passwd"} {
@@ -75,6 +119,17 @@ func TestSchemaCannotLoadExternalFilesOrURLs(t *testing.T) {
 	}
 }
 
+// TestMalformedSchemaIsRefused
+//
+//	tests: yamlfile.NewSchema
+//	behaviour: a schema that is not JSON or names a bad type is refused
+//	ft:id=yamlfile.schema.malformed_schema_is_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-11-03
 func TestMalformedSchemaIsRefused(t *testing.T) {
 	for _, raw := range []string{"[", `{"type":"typo"}`} {
 		if _, err := yamlfile.NewSchema("https://example.test/scene.json", []byte(raw)); err == nil {
@@ -83,6 +138,17 @@ func TestMalformedSchemaIsRefused(t *testing.T) {
 	}
 }
 
+// TestSchemaRequiresACompiledSchemaAndOneCompleteDocument
+//
+//	tests: yamlfile.NewSchema, Schema.Read
+//	behaviour: a schema never compiled, or input not one JSON compatible document, is refused
+//	ft:id=yamlfile.schema.schema_requires_a_compiled_schema_and_one_complete_document
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestSchemaRequiresACompiledSchemaAndOneCompleteDocument(t *testing.T) {
 	for _, schema := range []*yamlfile.Schema{nil, {}} {
 		got, err := schema.Read("empty.yaml", []byte("ok"))
@@ -107,6 +173,17 @@ func TestSchemaRequiresACompiledSchemaAndOneCompleteDocument(t *testing.T) {
 	}
 }
 
+// TestSchemaPinpointsInvalidMappingKeys
+//
+//	tests: Schema.Read
+//	behaviour: a repeated or non string key is refused at its own line
+//	ft:id=yamlfile.schema.schema_pinpoints_invalid_mapping_keys
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestSchemaPinpointsInvalidMappingKeys(t *testing.T) {
 	schema, err := yamlfile.NewSchema("any.json", []byte("true"))
 	if err != nil {
@@ -127,6 +204,17 @@ func TestSchemaPinpointsInvalidMappingKeys(t *testing.T) {
 	}
 }
 
+// TestNewSchemaPreservesInputAndResourceDiagnostics
+//
+//	tests: yamlfile.NewSchema
+//	behaviour: the causes of a bad schema can be reached with errors.Is and errors.As
+//	ft:id=yamlfile.schema.new_schema_preserves_input_and_resource_diagnostics
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestNewSchemaPreservesInputAndResourceDiagnostics(t *testing.T) {
 	_, err := yamlfile.NewSchema("input.json", []byte("{"))
 	if !errors.Is(err, io.ErrUnexpectedEOF) {
@@ -141,6 +229,16 @@ func TestNewSchemaPreservesInputAndResourceDiagnostics(t *testing.T) {
 
 // Schema diagnostics locate an invalid sequence element. When an alias supplies
 // the mapping, the source position is the alias and the path identifies the leaf.
+//
+//	tests: yamlfile.NewSchema, Schema.Read
+//	behaviour: a failure in a sequence or through an alias is placed at a line and column
+//	ft:id=yamlfile.schema.schema_locates_sequence_and_alias_failures
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestSchemaLocatesSequenceAndAliasFailures(t *testing.T) {
 	schema, err := yamlfile.NewSchema("lists.json", []byte(`{
  "properties":{"items":{"type":"array","items":{"properties":{"count":{"type":"integer"}}}}}
@@ -160,6 +258,16 @@ func TestSchemaLocatesSequenceAndAliasFailures(t *testing.T) {
 	}
 }
 
+// TestSchemaKeepsSignedAndTrailingPointNumbers
+//
+//	tests: yamlfile.NewSchema, Schema.Read
+//	behaviour: leading point, trailing point and exponent spellings keep their exact value
+//	ft:id=yamlfile.schema.schema_keeps_signed_and_trailing_point_numbers
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestSchemaKeepsSignedAndTrailingPointNumbers(t *testing.T) {
 	for _, example := range []struct{ schema, document string }{
 		{`{"const":-0.125}`, "-.125"},
@@ -178,6 +286,15 @@ func TestSchemaKeepsSignedAndTrailingPointNumbers(t *testing.T) {
 
 // Numeric spelling selects a JSON type only for plain scalars. A numeric-looking
 // string must still validate as a string, including values beyond float64.
+//
+//	tests: yamlfile.NewSchema, Schema.Read
+//	behaviour: plain huge numbers validate as numbers, and quoted or tagged ones as strings
+//	ft:id=yamlfile.schema.schema_checks_resolved_numeric_types
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestSchemaChecksResolvedNumericTypes(t *testing.T) {
 	for _, example := range []struct{ document, kind string }{
 		{"0.9e400", "number"}, {"-9e400", "number"}, {"9e400", "number"},
@@ -193,6 +310,17 @@ func TestSchemaChecksResolvedNumericTypes(t *testing.T) {
 	}
 }
 
+// TestSchemaRefusesExponentOutsideExactNumberRange
+//
+//	tests: yamlfile.NewSchema, Schema.Read
+//	behaviour: an exponent too large to hold exactly is refused
+//	ft:id=yamlfile.schema.schema_refuses_exponent_outside_exact_number_range
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestSchemaRefusesExponentOutsideExactNumberRange(t *testing.T) {
 	schema, err := yamlfile.NewSchema("number.json", []byte(`{"minimum":0}`))
 	if err != nil {

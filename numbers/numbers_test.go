@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package numbers_test
 
 import (
@@ -28,6 +30,16 @@ const sound = `numbers:
     by: ada, 2026-10-18
 `
 
+// TestASoundFileIsReadByName
+//
+//	tests: numbers.Read, Numbers.Get, Number.From
+//	behaviour: measured and picked numbers are found by name with their parts, in file order
+//	ft:id=numbers.numbers.a_sound_file_is_read_by_name
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-18
 func TestASoundFileIsReadByName(test *testing.T) {
 	read, err := numbers.Read("sound.yaml", []byte(sound))
 	if err != nil {
@@ -59,6 +71,15 @@ func TestASoundFileIsReadByName(test *testing.T) {
 
 // A number that is in the list is returned as a pointer to its entry, not
 // a copy of it.
+//
+//	tests: Numbers.Get
+//	behaviour: a found number points at its entry in the list, not at a copy
+//	ft:id=numbers.numbers.a_found_number_is_the_entry_in_the_list
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestAFoundNumberIsTheEntryInTheList(test *testing.T) {
 	read, err := numbers.Read("sound.yaml", []byte(sound))
 	if err != nil {
@@ -75,6 +96,16 @@ func TestAFoundNumberIsTheEntryInTheList(test *testing.T) {
 
 // Anti-test: a number that is not in the list is nil with an error that
 // names the number. The list carries no file, so the file is not named.
+//
+//	tests: Numbers.Get
+//	behaviour: a missing name gives nil and an error naming it, not the file
+//	ft:id=numbers.numbers.a_number_not_in_the_list_is_nil_and_named
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestANumberNotInTheListIsNilAndNamed(test *testing.T) {
 	read, err := numbers.Read("sound.yaml", []byte(sound))
 	if err != nil {
@@ -93,6 +124,17 @@ func TestANumberNotInTheListIsNilAndNamed(test *testing.T) {
 	}
 }
 
+// TestAFileThatDoesNotConformIsRefusedWhole
+//
+//	tests: numbers.Read
+//	behaviour: any one fault refuses the whole file and returns no numbers
+//	anti-test of: TestASoundFileIsReadByName
+//	ft:id=numbers.numbers.a_file_that_does_not_conform_is_refused_whole
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-18
 func TestAFileThatDoesNotConformIsRefusedWhole(test *testing.T) {
 	for why, bad := range map[string]string{
 		"a key nobody knows": strings.ReplaceAll(sound, "    by:",
@@ -123,6 +165,16 @@ func TestAFileThatDoesNotConformIsRefusedWhole(test *testing.T) {
 // says the file once and each refusal indented under it, and it unwraps
 // to every one of them, so a caller can still reach each. They were
 // formatted into one string with %s, and nothing could reach them.
+//
+//	tests: numbers.Read
+//	behaviour: each entry's refusal is printed under the file name and can be unwrapped
+//	ft:id=numbers.numbers.refusals_are_said_and_kept
+//	ft:role=regression
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-11-07
 func TestRefusalsAreSaidAndKept(test *testing.T) {
 	bad := strings.ReplaceAll(sound, "kind: measured", "kind: guessed")
 	bad = strings.ReplaceAll(bad, "    by: ada, 2026-10-18\n", "")

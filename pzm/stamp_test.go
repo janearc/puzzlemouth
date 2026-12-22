@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -19,6 +21,15 @@ func stamped() *pzm.Tool {
 
 // --age, and age, say which commit the tool is and how long ago it was
 // made.
+//
+//	tests: Tool.Run
+//	behaviour: --age and age print the commit and how long ago it was made
+//	ft:id=pzm.stamp.age_says_the_commit
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestAgeSaysTheCommit(t *testing.T) {
 	for _, asked := range []string{"--age", "age"} {
 		code, out, errs := run(stamped(), asked)
@@ -30,6 +41,15 @@ func TestAgeSaysTheCommit(t *testing.T) {
 }
 
 // --who, and who, say who built the tool and the sessions behind it.
+//
+//	tests: Tool.Run
+//	behaviour: --who and who print the builder, sessions and signer advice
+//	ft:id=pzm.stamp.who_says_the_builder
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestWhoSaysTheBuilder(t *testing.T) {
 	want := "demo signature was not checked\ndemo was built by sid/1a2b3c4d on box\n" +
 		"the last sessions to commit: sid/aaaaaaaa, sid/bbbbbbbb\n" +
@@ -44,6 +64,15 @@ func TestWhoSaysTheBuilder(t *testing.T) {
 }
 
 // A tool built by plain go has no stamps, and says so.
+//
+//	tests: Tool.Run
+//	behaviour: a tool with no stamps says go built it, for age and who
+//	ft:id=pzm.stamp.an_unstamped_tool_says_so
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestAnUnstampedToolSaysSo(t *testing.T) {
 	tool, _ := built()
 	if _, out, _ := run(tool, "--age"); out != "demo, built by go rather "+
@@ -57,6 +86,16 @@ func TestAnUnstampedToolSaysSo(t *testing.T) {
 }
 
 // age and who are one at a time, like any verb.
+//
+//	tests: Tool.Run
+//	behaviour: --age together with --who exits 2
+//	ft:id=pzm.stamp.age_and_who_are_verbs
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-14
 func TestAgeAndWhoAreVerbs(t *testing.T) {
 	if code, _, _ := run(stamped(), "--age", "--who"); code != exitRefused {
 		t.Errorf("--age --who: code %d", code)

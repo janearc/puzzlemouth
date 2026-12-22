@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package yamlfile_test
 
 import (
@@ -10,6 +12,17 @@ import (
 	"github.com/janearc/puzzlemouth/yamlfile"
 )
 
+// TestTypedLosses
+//
+//	tests: yamlfile.Read, numbers.Read
+//	behaviour: values that would lose information are refused and the defaults stay
+//	ft:id=yamlfile.fidelity.typed_losses
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestTypedLosses(t *testing.T) {
 	examples := fixture[valueExamples](t, "values.json")
 	for _, raw := range []string{"count: 1.9", "count: -1.9", "count: 1.00000000000000001", "ports: [1, null, 3]", "ports: [1, ~, 3]"} {
@@ -26,6 +39,17 @@ func TestTypedLosses(t *testing.T) {
 	}
 }
 
+// TestExactSchemaNumbers
+//
+//	tests: yamlfile.NewSchema, Schema.Read
+//	behaviour: schema checks compare numbers by their written digits, without rounding
+//	ft:id=yamlfile.fidelity.exact_schema_numbers
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestExactSchemaNumbers(t *testing.T) {
 	for _, tc := range []struct {
 		schema, input string
@@ -51,6 +75,16 @@ func TestExactSchemaNumbers(t *testing.T) {
 	}
 }
 
+// TestPointerDefaultIntoSlice
+//
+//	tests: yamlfile.Read
+//	behaviour: a default pointer into a slice stays inside the copied slice, not the original
+//	ft:id=yamlfile.fidelity.pointer_default_into_slice
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestPointerDefaultIntoSlice(t *testing.T) {
 	examples := fixture[valueExamples](t, "values.json")
 	values := slices.Clone(examples.OriginalValues)
@@ -68,6 +102,17 @@ func TestPointerDefaultIntoSlice(t *testing.T) {
 	}
 }
 
+// TestTypedNullableAndExactValues
+//
+//	tests: yamlfile.Read
+//	behaviour: nil pointers and whole floats are accepted, fractions and null ints refused
+//	ft:id=yamlfile.fidelity.typed_nullable_and_exact_values
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestTypedNullableAndExactValues(t *testing.T) {
 	examples := fixture[valueExamples](t, "values.json")
 	type row struct {
@@ -95,6 +140,16 @@ func TestTypedNullableAndExactValues(t *testing.T) {
 	}
 }
 
+// TestPointerIntoSpareCapacity
+//
+//	tests: yamlfile.Read
+//	behaviour: a default pointer into a slice's spare capacity follows the copied array
+//	ft:id=yamlfile.fidelity.pointer_into_spare_capacity
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestPointerIntoSpareCapacity(t *testing.T) {
 	examples := fixture[valueExamples](t, "values.json")
 	type point *int
@@ -113,6 +168,17 @@ func TestPointerIntoSpareCapacity(t *testing.T) {
 	}
 }
 
+// TestEquivalentMapKeysRefused
+//
+//	tests: yamlfile.Read
+//	behaviour: keys that decode to one int are refused with both positions, but a merge may repeat one
+//	ft:id=yamlfile.fidelity.equivalent_map_keys_refused
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestEquivalentMapKeysRefused(t *testing.T) {
 	examples := fixture[valueExamples](t, "values.json")
 	type doc struct {
@@ -134,6 +200,16 @@ func TestEquivalentMapKeysRefused(t *testing.T) {
 	}
 }
 
+// TestDefaultPointerToStructField
+//
+//	tests: yamlfile.Read
+//	behaviour: a default pointer to a struct field still points at it after commit or rollback
+//	ft:id=yamlfile.fidelity.default_pointer_to_struct_field
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestDefaultPointerToStructField(t *testing.T) {
 	t.Run("heap owner", testHeapOwner)
 	t.Run("inline owner", testInlineOwner)
@@ -167,6 +243,16 @@ func testInlineOwner(t *testing.T) {
 	}
 }
 
+// TestNestedDefaultOwnersAndReferencesInContainers
+//
+//	tests: yamlfile.Read
+//	behaviour: self references and interior pointers in defaults survive an update
+//	ft:id=yamlfile.fidelity.nested_default_owners_and_references_in_containers
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestNestedDefaultOwnersAndReferencesInContainers(t *testing.T) {
 	examples := fixture[valueExamples](t, "values.json")
 	type leaf struct {
@@ -195,6 +281,17 @@ func TestNestedDefaultOwnersAndReferencesInContainers(t *testing.T) {
 	}
 }
 
+// TestMapKeyCollisionsUseGoEquality
+//
+//	tests: yamlfile.Read
+//	behaviour: keys collide when the destination type makes them equal, not when spelled alike
+//	ft:id=yamlfile.fidelity.map_key_collisions_use_go_equality
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestMapKeyCollisionsUseGoEquality(t *testing.T) {
 	var flags map[bool]string
 	if err := yamlfile.Read("sample", []byte("{yes: first, true: second}"), &flags); err == nil {
@@ -210,6 +307,17 @@ func TestMapKeyCollisionsUseGoEquality(t *testing.T) {
 	}
 }
 
+// TestTypedMergeUsesEffectiveValues
+//
+//	tests: yamlfile.Read
+//	behaviour: merged entries are validated by the values that take effect under typed keys
+//	ft:id=yamlfile.fidelity.typed_merge_uses_effective_values
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/merged-flags.json
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestTypedMergeUsesEffectiveValues(t *testing.T) {
 	type mergeCase struct {
 		YAML                string
@@ -225,6 +333,16 @@ func TestTypedMergeUsesEffectiveValues(t *testing.T) {
 	}
 }
 
+// TestDefaultSliceIntoInlineArray
+//
+//	tests: yamlfile.Read
+//	behaviour: a default slice of an array still views the array after an update
+//	ft:id=yamlfile.fidelity.default_slice_into_inline_array
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestDefaultSliceIntoInlineArray(t *testing.T) {
 	examples := fixture[valueExamples](t, "values.json")
 	var x struct {
@@ -241,6 +359,17 @@ func TestDefaultSliceIntoInlineArray(t *testing.T) {
 	}
 }
 
+// TestTypedMergeAliasesAndRefusals
+//
+//	tests: yamlfile.Read
+//	behaviour: bad merges leave defaults, and a good alias merge converts values per destination
+//	ft:id=yamlfile.fidelity.typed_merge_aliases_and_refusals
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestTypedMergeAliasesAndRefusals(t *testing.T) {
 	examples := fixture[valueExamples](t, "values.json")
 	type options struct{ Flags map[bool]int }
@@ -260,6 +389,16 @@ func TestTypedMergeAliasesAndRefusals(t *testing.T) {
 	}
 }
 
+// TestInlineArraySubsliceOwnership
+//
+//	tests: yamlfile.Read
+//	behaviour: default subslices and pointers keep their length, capacity and shared array
+//	ft:id=yamlfile.fidelity.inline_array_subslice_ownership
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestInlineArraySubsliceOwnership(t *testing.T) {
 	examples := fixture[valueExamples](t, "values.json")
 	type view []int
@@ -287,6 +426,16 @@ func TestInlineArraySubsliceOwnership(t *testing.T) {
 	}
 }
 
+// TestMergeRetainsDistinctGoKeys
+//
+//	tests: yamlfile.Read
+//	behaviour: a string key and an int key with one spelling both survive a merge
+//	ft:id=yamlfile.fidelity.merge_retains_distinct_go_keys
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestMergeRetainsDistinctGoKeys(t *testing.T) {
 	examples := fixture[valueExamples](t, "values.json")
 	var mapping map[any]string

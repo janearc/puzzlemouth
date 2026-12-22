@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="800" viewBox="0 0 2000 800">
+  <!-- The panel and lettering of the README banner, laid over the picture
+       banner.yaml draws. banner.yaml says how. -->
+  <defs>
+    <linearGradient id="panel" x1="720" x2="1040" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1b1236"/>
+      <stop offset="1" stop-color="#1b1236" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- lifts the black of space to a dark indigo -->
+  <rect width="2000" height="800" fill="#997ffd" fill-opacity="0.15"/>
+  <rect width="2000" height="800" fill="url(#panel)"/>
+  <text x="136" y="326" font-family="Avenir" font-weight="800" font-size="152" fill="#f8cdfc">puzzlemouth</text>
+  <text x="140" y="430" font-family="Avenir" font-weight="200" font-size="46" fill="#dcd6e6">do what you're told.</text>
+  <text x="140" y="484" font-family="Avenir" font-weight="200" font-size="30" fill="#dcd6e6">agents: provenance, verbs, help, compliance.</text>
+  <text x="140" y="553" font-family="Menlo" font-size="25" fill="#5fe3f7" xml:space="preserve">GO  /  CONFIG  /  MOCKS  /  YAML</text>
+</svg>

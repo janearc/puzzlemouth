@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package config_test
 
 import (
@@ -21,6 +23,15 @@ const (
 
 // The keys of game that the two files do not use are read as they are
 // written, each with the words it takes.
+//
+//	tests: Schema.Read, LineSetter.SetLine
+//	behaviour: the keys the real files leave unused are read with all their words and tails
+//	ft:id=config.game.games_other_keys_are_read
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestGamesOtherKeysAreRead(t *testing.T) {
 	file := strings.Join([]string{
 		"cover 80",
@@ -53,6 +64,17 @@ func TestGamesOtherKeysAreRead(t *testing.T) {
 	}
 }
 
+// TestRefusedGameKeysLeaveUnrelatedDefaultsAlone
+//
+//	tests: Schema.Read
+//	behaviour: a file with one bad line is refused by name and changes none of the caller's defaults
+//	anti-test of: TestGamesOtherKeysAreRead
+//	ft:id=config.game.refused_game_keys_leave_unrelated_defaults_alone
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestRefusedGameKeysLeaveUnrelatedDefaultsAlone(t *testing.T) {
 	schema := buildSchema[gameDeclared](t)
 	for _, line := range []string{"covers 80", "sweep allow FILE", "needs CONTACT", "stack NAME REF other", "omit", "words", "run mocks .", "project p\n set ONLY"} {

@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm
 
 import (
@@ -13,6 +15,17 @@ import (
 	"go.uber.org/mock/gomock"
 )
 
+// TestFailedDeclarationsNeverPublishDispatchIndexes
+//
+//	tests: Tool.Check
+//	behaviour: a tool that fails validation is left with no dispatch plan
+//	ft:id=pzm.compile_internal.failed_declarations_never_publish_dispatch_indexes
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestFailedDeclarationsNeverPublishDispatchIndexes(t *testing.T) {
 	tool := NewTool("invalid name", "tool", BuildInfo{})
 	if err := tool.Check(); err == nil {
@@ -23,6 +36,16 @@ func TestFailedDeclarationsNeverPublishDispatchIndexes(t *testing.T) {
 	}
 }
 
+// TestOptionIndexOnlyContainsDeclaredSpellings
+//
+//	tests: Tool.Check, Tool.optionTable, canonicalOptions
+//	behaviour: the option index has no empty spelling and ordinary options allocate nothing
+//	ft:id=pzm.compile_internal.option_index_only_contains_declared_spellings
+//	ft:role=hot-path
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestOptionIndexOnlyContainsDeclaredSpellings(t *testing.T) {
 	tool := NewTool("sample", "sample", BuildInfo{})
 	flag := Switch("verbose", verb.NoShort, "say more")
@@ -57,6 +80,15 @@ func (probe ordinaryOptions) check() {
 
 // Manual rendering and per-command settings reads use different parts of the
 // configuration contract. The settings refusal must precede the handler.
+//
+//	tests: Tool.Markdown, Tool.Invoke, Invocation.WithConfig
+//	behaviour: the manual only lists settings, while dispatch loads them and refuses before the handler
+//	ft:id=pzm.compile_internal.manual_and_dispatch_ask_configuration_for_different_things
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestManualAndDispatchAskConfigurationForDifferentThings(t *testing.T) {
 	tool := NewTool("sample", "sample", BuildInfo{})
 	ran := false
@@ -78,6 +110,15 @@ func TestManualAndDispatchAskConfigurationForDifferentThings(t *testing.T) {
 
 // Additional declarations must not allocate fresh indexes until a plan has
 // actually been used. Once it is published, new options must be visible.
+//
+//	tests: Tool.Declare, Tool.Bare, Tool.Alias, Tool.Check
+//	behaviour: declaring keeps an unused plan, and a later alias reaches dispatch after Check
+//	ft:id=pzm.compile_internal.declarations_invalidate_only_a_published_plan
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestDeclarationsInvalidateOnlyAPublishedPlan(t *testing.T) {
 	tool := NewTool("sample", "sample", BuildInfo{})
 	building := tool.plan
@@ -98,6 +139,16 @@ func TestDeclarationsInvalidateOnlyAPublishedPlan(t *testing.T) {
 
 // A consumer may accumulate all declaration errors before calling Check.
 // Repeated rejected batches must not grow the persistent selector index.
+//
+//	tests: Tool.Flags, Tool.Check
+//	behaviour: a rejected flag batch adds nothing to the tool's selector index
+//	ft:id=pzm.compile_internal.rejected_options_do_not_grow_the_tool_selector_index
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestRejectedOptionsDoNotGrowTheToolSelectorIndex(t *testing.T) {
 	tool := NewTool("sample", "sample", BuildInfo{})
 	accepted := Switch("quiet", 'q', "say less")

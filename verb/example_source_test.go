@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package verb_test
 
 import (
@@ -11,6 +13,17 @@ import (
 	"github.com/janearc/puzzlemouth/verb"
 )
 
+// TestManualReadsOnlyTopLevelTestFiles
+//
+//	tests: verb.ExampleSources
+//	behaviour: sources come from top level test files only and an unreadable root is an error
+//	ft:id=verb.example_source.manual_reads_only_top_level_test_files
+//	ft:role=correctness
+//	ft:inputs=inline;temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestManualReadsOnlyTopLevelTestFiles(t *testing.T) {
 	files := fstest.MapFS{
 		"sample_test.go":                 {Data: []byte("package fixture\nfunc Example_sample(){println(1)\n// Output: 1\n}\n")},

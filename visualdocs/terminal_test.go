@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 //go:build darwin || linux || freebsd || netbsd || openbsd || dragonfly
 
 package visualdocs_test
@@ -24,6 +26,16 @@ const (
 	missingColumns  = 0  // Defined by the empty terminal size returned by the OS.
 )
 
+// TestTerminalRenderingHonorsNoColor
+//
+//	tests: visualdocs.Write
+//	behaviour: with NO_COLOR a terminal manual has no escape sequences
+//	ft:id=visualdocs.terminal.terminal_rendering_honors_no_color
+//	ft:role=correctness
+//	ft:inputs=env
+//	ft:constraints=deterministic;build-tags:darwin,linux,freebsd,netbsd,openbsd,dragonfly
+//	ft:objective=none
+//	added: 2026-12-05
 func TestTerminalRenderingHonorsNoColor(t *testing.T) {
 	master, slave, err := pty.Open()
 	if err != nil {
@@ -42,6 +54,17 @@ func TestTerminalRenderingHonorsNoColor(t *testing.T) {
 	}
 }
 
+// TestManualReportsUnusableTerminalStyles
+//
+//	tests: visualdocs.Write
+//	behaviour: a missing or broken style is returned as an error
+//	ft:id=visualdocs.terminal.manual_reports_unusable_terminal_styles
+//	ft:role=correctness
+//	ft:inputs=env
+//	ft:constraints=deterministic;build-tags:darwin,linux,freebsd,netbsd,openbsd,dragonfly
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestManualReportsUnusableTerminalStyles(t *testing.T) {
 	master, slave, err := pty.Open()
 	if err != nil {
@@ -76,6 +99,16 @@ func pageAtWidth(t *testing.T, master, slave *os.File, tool *pzm.Tool, width uin
 	return captureManual(t, master, slave, tool)
 }
 
+// TestTerminalWithNoReportedColumnsUsesEighty
+//
+//	tests: visualdocs.Write
+//	behaviour: a terminal reporting zero columns renders as an 80 column one
+//	ft:id=visualdocs.terminal.terminal_with_no_reported_columns_uses_eighty
+//	ft:role=correctness
+//	ft:inputs=env
+//	ft:constraints=deterministic;build-tags:darwin,linux,freebsd,netbsd,openbsd,dragonfly
+//	ft:objective=none
+//	added: 2026-12-05
 func TestTerminalWithNoReportedColumnsUsesEighty(t *testing.T) {
 	master, slave, err := pty.Open()
 	if err != nil {

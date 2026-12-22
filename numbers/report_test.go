@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package numbers_test
 
 import (
@@ -31,6 +33,15 @@ const threeBad = `numbers:
 `
 
 // Re-reading keeps each result independent even when both files use the same keys.
+//
+//	tests: numbers.Read, Numbers.Get, Number.From
+//	behaviour: two reads of like files give separate values and sources
+//	ft:id=numbers.report.files_own_their_measured_sources
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestFilesOwnTheirMeasuredSources(t *testing.T) {
 	first, err := numbers.Read("first.yaml", []byte(sound))
 	if err != nil {
@@ -56,6 +67,16 @@ func TestFilesOwnTheirMeasuredSources(t *testing.T) {
 
 // Anti-test: Read walks every entry. Three bad entries in one file are
 // all reported, each named by its number, and the sound one is not.
+//
+//	tests: numbers.Read
+//	behaviour: every bad entry is named in one error and the sound one is not
+//	ft:id=numbers.report.every_bad_entry_is_reported_together
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestEveryBadEntryIsReportedTogether(t *testing.T) {
 	read, err := numbers.Read("bad.yaml", []byte(threeBad))
 	if err == nil {
@@ -77,6 +98,16 @@ func TestEveryBadEntryIsReportedTogether(t *testing.T) {
 // Anti-test: one of each kind of refusal Read makes, in one file: a bad
 // kind, a measured number with no source, a picked one with no picker, a
 // name written twice and a name the YAML reader would rewrite.
+//
+//	tests: numbers.Read
+//	behaviour: each kind of entry fault is reported from one file
+//	ft:id=numbers.report.each_kind_of_refusal_is_reported_in_one_file
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestEachKindOfRefusalIsReportedInOneFile(t *testing.T) {
 	file := threeBad +
 		"  - name: fine\n    value: 5\n    says: again\n    kind: picked\n    by: j\n" +
@@ -97,6 +128,17 @@ func TestEachKindOfRefusalIsReportedInOneFile(t *testing.T) {
 // refusal.
 const singleFileName = 1 // Defined by the diagnostic header shared by all entries.
 
+// TestTheFileNameIsOnTheErrorOnce
+//
+//	tests: numbers.Read
+//	behaviour: the file is named once for all entry refusals
+//	ft:id=numbers.report.the_file_name_is_on_the_error_once
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestTheFileNameIsOnTheErrorOnce(t *testing.T) {
 	_, err := numbers.Read("bad.yaml", []byte(threeBad))
 	if err == nil {
@@ -109,6 +151,16 @@ func TestTheFileNameIsOnTheErrorOnce(t *testing.T) {
 
 // An unreadable YAML field stops the read before domain validation. It keeps
 // its source line and names the file once.
+//
+//	tests: numbers.Read
+//	behaviour: an unknown key stops the read at its line before entries are judged
+//	ft:id=numbers.report.yaml_refusal_stops_entry_validation
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestYAMLRefusalStopsEntryValidation(t *testing.T) {
 	file := strings.ReplaceAll(threeBad, "    says: nothing wrong\n",
 		"    says: nothing wrong\n    colour: red\n")
@@ -132,6 +184,15 @@ func TestYAMLRefusalStopsEntryValidation(t *testing.T) {
 
 // Anti-test: an empty file holds no numbers and is not a refusal. A file
 // with a numbers key and no entries is the same.
+//
+//	tests: numbers.Read
+//	behaviour: an empty file or empty list gives no numbers and no error
+//	ft:id=numbers.report.a_file_with_no_numbers_is_no_refusal
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestAFileWithNoNumbersIsNoRefusal(t *testing.T) {
 	for _, empty := range []string{"", "numbers: []\n", "# nothing\n"} {
 		read, err := numbers.Read("empty.yaml", []byte(empty))
@@ -141,6 +202,17 @@ func TestAFileWithNoNumbersIsNoRefusal(t *testing.T) {
 	}
 }
 
+// TestUnnamedEntriesReportTheirOneBasedPosition
+//
+//	tests: numbers.Read
+//	behaviour: an entry with no name is reported by its position counted from one
+//	ft:id=numbers.report.unnamed_entries_report_their_one_based_position
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestUnnamedEntriesReportTheirOneBasedPosition(t *testing.T) {
 	_, err := numbers.Read("unnamed.yaml", []byte("numbers:\n  - {}\n  - {}\n"))
 	want := "unnamed.yaml:\n  entry 1: a number has no name\n  entry 2: a number has no name"

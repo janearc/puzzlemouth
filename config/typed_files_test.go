@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package config_test
 
 import (
@@ -119,10 +121,30 @@ func readTestdata(t *testing.T, name string) gameDeclared {
 	return got
 }
 
+// TestGamesDeclarationIsMade
+//
+//	tests: config.NewSchema
+//	behaviour: a declaration of every key game's files set is accepted
+//	ft:id=config.typed_files.games_declaration_is_made
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestGamesDeclarationIsMade(t *testing.T) {
 	buildSchema[gameDeclared](t)
 }
 
+// TestGamesOwnFileIsReadAsATypeWithItsLintLines
+//
+//	tests: Schema.Read, LineSetter.SetLine
+//	behaviour: the copy of game's file yields its name and every lint line with its words
+//	ft:id=config.typed_files.games_own_file_is_read_as_a_type_with_its_lint_lines
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/game.game
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestGamesOwnFileIsReadAsATypeWithItsLintLines(t *testing.T) {
 	got := readTestdata(t, gameFile)
 	if got.Name != "game" {
@@ -143,6 +165,16 @@ func TestGamesOwnFileIsReadAsATypeWithItsLintLines(t *testing.T) {
 	}
 }
 
+// TestGamesOwnFileKeepsItsStackInOrderWithTheirRefs
+//
+//	tests: Schema.Read, LineSetter.SetLine
+//	behaviour: stack lines are kept in file order with their refs
+//	ft:id=config.typed_files.games_own_file_keeps_its_stack_in_order_with_their_refs
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/game.game
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestGamesOwnFileKeepsItsStackInOrderWithTheirRefs(t *testing.T) {
 	got := readTestdata(t, gameFile)
 	var names []string
@@ -159,6 +191,16 @@ func TestGamesOwnFileKeepsItsStackInOrderWithTheirRefs(t *testing.T) {
 	}
 }
 
+// TestGamesOwnFileKeepsEachTargetsCommandAsItsTail
+//
+//	tests: Schema.Read, Line.Tail
+//	behaviour: each target line keeps its name, directory and the command after the divider
+//	ft:id=config.typed_files.games_own_file_keeps_each_targets_command_as_its_tail
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/game.game
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestGamesOwnFileKeepsEachTargetsCommandAsItsTail(t *testing.T) {
 	got := readTestdata(t, gameFile)
 	if len(got.Target) != targetsInGame {
@@ -173,6 +215,16 @@ func TestGamesOwnFileKeepsEachTargetsCommandAsItsTail(t *testing.T) {
 	}
 }
 
+// TestABuildersConfigIsReadAsATypeWithItsProjects
+//
+//	tests: Schema.Read
+//	behaviour: each project block is filled with its own road and dist
+//	ft:id=config.typed_files.a_builders_config_is_read_as_a_type_with_its_projects
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/builder-config
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestABuildersConfigIsReadAsATypeWithItsProjects(t *testing.T) {
 	got := readTestdata(t, builderFile)
 	if len(got.Project) != builderProjects {
@@ -197,6 +249,16 @@ func TestABuildersConfigIsReadAsATypeWithItsProjects(t *testing.T) {
 	}
 }
 
+// TestABuildersConfigKeepsAProjectsSetWords
+//
+//	tests: Schema.Read
+//	behaviour: a set line inside a project block keeps its name and value
+//	ft:id=config.typed_files.a_builders_config_keeps_a_projects_set_words
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/builder-config
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestABuildersConfigKeepsAProjectsSetWords(t *testing.T) {
 	got := readTestdata(t, builderFile)
 	byName := projectsInBlocks(got.Project)
@@ -206,6 +268,16 @@ func TestABuildersConfigKeepsAProjectsSetWords(t *testing.T) {
 	}
 }
 
+// TestABuildersConfigKeepsItsAuthorAndExclude
+//
+//	tests: Schema.Read
+//	behaviour: top level author and exclude lines are read as word lists
+//	ft:id=config.typed_files.a_builders_config_keeps_its_author_and_exclude
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/builder-config
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestABuildersConfigKeepsItsAuthorAndExclude(t *testing.T) {
 	got := readTestdata(t, builderFile)
 	if !slices.Equal(got.Author, []string{"someone"}) ||
@@ -222,11 +294,33 @@ func projectsInBlocks(each []projectBlock) map[string]projectBlock {
 	return byName
 }
 
+// TestGamesLineSettersRefusalIsReportedAtItsLine
+//
+//	tests: Schema.Read, LineSetter.SetLine
+//	behaviour: a stack line with a bad third word is refused at its line and key
+//	anti-test of: TestGamesOwnFileKeepsItsStackInOrderWithTheirRefs
+//	ft:id=config.typed_files.games_line_setters_refusal_is_reported_at_its_line
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestGamesLineSettersRefusalIsReportedAtItsLine(t *testing.T) {
 	_, err := readInto(t, gameDeclared{}, lines("name game", "stack puzzlemouth main mine"))
 	refusedAt(t, err, lineTwo, "stack")
 }
 
+// TestGamesSettingsListEveryKeyInFieldOrder
+//
+//	tests: Schema.Settings, Setting.Key
+//	behaviour: settings list every declared key in field order
+//	ft:id=config.typed_files.games_settings_list_every_key_in_field_order
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=census
+//	added: 2026-10-30
 func TestGamesSettingsListEveryKeyInFieldOrder(t *testing.T) {
 	schema := buildSchema[gameDeclared](t)
 	var keys []string

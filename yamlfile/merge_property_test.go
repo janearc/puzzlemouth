@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package yamlfile_test
 
 import (
@@ -10,6 +12,16 @@ import (
 
 // An explicit typed key must shadow every merged spelling of that key. The
 // same non-integral value is refused when it belongs to the other key.
+//
+//	tests: yamlfile.Read
+//	behaviour: an explicit typed key shadows merged spellings of it, in either order
+//	ft:id=yamlfile.merge_property.typed_merge_order_and_rollback
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestTypedMergeOrderAndRollback(t *testing.T) { rapid.Check(t, checkMergePrecedence) }
 
 func checkMergePrecedence(trial *rapid.T) {

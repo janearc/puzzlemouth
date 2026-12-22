@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -11,6 +13,16 @@ import (
 	"github.com/janearc/puzzlemouth/verb"
 )
 
+// TestManualUsesTheExamplesOwnedByEachDeclaration
+//
+//	tests: Tool.Markdown, Tool.Examples, Command.WithExamples
+//	behaviour: the manual takes each command's example from its own sources
+//	ft:id=pzm.manual.manual_uses_the_examples_owned_by_each_declaration
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestManualUsesTheExamplesOwnedByEachDeclaration(t *testing.T) {
 	host := exampleFile("Example_host", "999")
 	local := exampleFile("Example_lib", "123")
@@ -94,6 +106,16 @@ func (note *manualNote) SetLine(line config.Line) error { *note = manualNote(lin
 
 func defaultManualSettings() manualSettings { return manualSettings{} }
 
+// TestManualDocumentsConfigurationAcceptedAtDispatch
+//
+//	tests: Tool.Markdown, Configure, Invocation.WithConfig
+//	behaviour: the manual lists the config keys that dispatch then reads
+//	ft:id=pzm.manual.manual_documents_configuration_accepted_at_dispatch
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestManualDocumentsConfigurationAcceptedAtDispatch(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	settings := manualReader(pzm.Configure(tool, defaultManualSettings))
@@ -123,6 +145,16 @@ func (read manualReader) show(call pzm.Call) error {
 }
 
 // Even a zero Tool with a declaration must diagnose its missing constructor.
+//
+//	tests: Tool.Bare, Tool.Check
+//	behaviour: a declaration on a zero Tool fails Check
+//	ft:id=pzm.manual.a_declaration_on_an_uninitialized_tool_is_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestADeclarationOnAnUninitializedToolIsRefused(t *testing.T) {
 	var tool pzm.Tool
 	tool.Bare("read")

@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package numbers_test
 
 import (
@@ -13,6 +15,15 @@ import (
 
 // Every part of a number is read back: where and what it says as well as
 // the rest.
+//
+//	tests: numbers.Read, Numbers.Get, Number.Says, Source.Where
+//	behaviour: a number's name, explanation and source location are read back
+//	ft:id=numbers.more.every_part_of_a_number_is_read_back
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestEveryPartOfANumberIsReadBack(t *testing.T) {
 	read, err := numbers.Read("sound.yaml", []byte(sound))
 	if err != nil {
@@ -34,6 +45,16 @@ func TestEveryPartOfANumberIsReadBack(t *testing.T) {
 
 // Anti-test: a number picked has no source, and one measured has no
 // picker.
+//
+//	tests: numbers.Read, Number.By, Number.From
+//	behaviour: a measured number has no picker and a picked one has no source
+//	anti-test of: TestEveryPartOfANumberIsReadBack
+//	ft:id=numbers.more.a_kind_has_only_its_own_parts
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAKindHasOnlyItsOwnParts(t *testing.T) {
 	read, err := numbers.Read("sound.yaml", []byte(sound))
 	if err != nil {
@@ -51,6 +72,16 @@ func TestAKindHasOnlyItsOwnParts(t *testing.T) {
 
 // Anti-test: a file refuses each part a number is missing or has too
 // many of, and names the number.
+//
+//	tests: numbers.Read
+//	behaviour: a missing or extra part refuses the file, naming the entry
+//	ft:id=numbers.more.each_missing_or_extra_part_is_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-10-24
 func TestEachMissingOrExtraPartIsRefused(t *testing.T) {
 	for why, bad := range map[string]struct{ file, says string }{
 		"no name": {"numbers:\n  - value: 1\n    says: x\n    kind: " +
@@ -79,6 +110,16 @@ func TestEachMissingOrExtraPartIsRefused(t *testing.T) {
 }
 
 // Anti-test: text that is not YAML at all is refused, naming the file.
+//
+//	tests: numbers.Read
+//	behaviour: broken or misshapen input is refused naming the file, with no numbers
+//	ft:id=numbers.more.text_that_is_not_yaml_is_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-24
 func TestTextThatIsNotYAMLIsRefused(t *testing.T) {
 	for _, bad := range []string{"numbers: [", "a: b: c", "\t- x",
 		"numbers: 3", "numbers:\n  - 3\n"} {
@@ -129,6 +170,16 @@ func namesOf(read numbers.Numbers) []string {
 
 // Anti-test: a name that parses as a number in any base is refused, for
 // the reader of the code: nobody should have to ask for Get("010").
+//
+//	tests: numbers.Read
+//	behaviour: a name that parses as a number in any base is refused
+//	anti-test of: TestANameTheReaderKeepsIsTaken
+//	ft:id=numbers.more.a_name_that_parses_as_a_number_is_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestANameThatParsesAsANumberIsRefused(t *testing.T) {
 	for _, name := range []string{"010", "0x10", "1e3", ".5", "1_000",
 		"7"} {
@@ -144,6 +195,15 @@ func TestANameThatParsesAsANumberIsRefused(t *testing.T) {
 // off, true and false as the strings they were written as, so they are
 // no longer refused. Quotes make a word of YAML text, so those names are
 // taken too.
+//
+//	tests: numbers.Read
+//	behaviour: names that are not numbers, boolean words among them, are kept as written
+//	ft:id=numbers.more.a_name_the_reader_keeps_is_taken
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestANameTheReaderKeepsIsTaken(t *testing.T) {
 	for written, kept := range map[string]string{"deepest": "deepest",
 		"on-air": "on-air", "3d-scale": "3d-scale", "inf": "inf",
@@ -202,6 +262,15 @@ func genValues(t *rapid.T, count int) []float64 {
 
 // Picked numbers are read back by name with their values. All has them
 // in the order written.
+//
+//	tests: numbers.Read, Numbers.Get
+//	behaviour: drawn picked numbers are read back by name, with their values, in order
+//	ft:id=numbers.more.picked_numbers_are_read_back
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestPickedNumbersAreReadBack(t *testing.T) {
 	rapid.Check(t, checkReadBack)
 }
@@ -228,6 +297,16 @@ func checkReadBack(t *rapid.T) {
 
 // Anti-test: a name written twice is refused wherever the two are, and
 // no number is read from the file.
+//
+//	tests: numbers.Read
+//	behaviour: a repeated name refuses the whole file wherever the two are
+//	anti-test of: TestPickedNumbersAreReadBack
+//	ft:id=numbers.more.a_name_written_twice_is_refused_anywhere
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestANameWrittenTwiceIsRefusedAnywhere(t *testing.T) {
 	rapid.Check(t, checkTwice)
 }

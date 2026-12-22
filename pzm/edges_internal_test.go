@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm
 
 import (
@@ -40,6 +42,16 @@ func ranNothing(Call) error { return nil }
 
 // Anti-test: a tool that cannot tell where it is running is refused at
 // the edge with exit 2, and runs nothing.
+//
+//	tests: Tool.start
+//	behaviour: a failed executable lookup is refused with exit 2 and no verb runs
+//	ft:id=pzm.edges_internal.a_tool_that_cannot_tell_where_it_is_running_is_refused_at_the_edge
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestAToolThatCannotTellWhereItIsRunningIsRefusedAtTheEdge(t *testing.T) {
 	tool := NewTool("demo", "testing", BuildInfo{})
 	ran := new(bool)
@@ -59,6 +71,16 @@ type ends struct{ file bool }
 
 // Anti-test: no test here has a terminal, so no end of a call is one,
 // whether it is an open file such as /dev/null or no file at all.
+//
+//	tests: terminals
+//	behaviour: neither an open null device nor a buffer counts as a terminal
+//	ft:id=pzm.edges_internal.no_end_of_a_tests_call_is_a_terminal
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestNoEndOfATestsCallIsATerminal(t *testing.T) {
 	rapid.Check(t, checkEnds)
 }
@@ -96,6 +118,16 @@ func closeEnd(end io.ReadWriter) {
 
 // The declaration of pzm's own file is sound, and a refusal of one
 // would stop the program.
+//
+//	tests: must
+//	behaviour: must panics when handed a refused declaration
+//	ft:id=pzm.edges_internal.must_stops_on_a_refused_declaration
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestMustStopsOnARefusedDeclaration(t *testing.T) {
 	defer expectRefusalPanic(t)
 	must[pzmFile](nil, errors.New("refused"))
@@ -103,6 +135,16 @@ func TestMustStopsOnARefusedDeclaration(t *testing.T) {
 
 // Anti-test: asked directly, with no Check before it, signedBy says a
 // config that is refused and claims no signer.
+//
+//	tests: Tool.signedBy, Invocation.WithConfig
+//	behaviour: a refused config yields an error naming its line and no signer
+//	ft:id=pzm.edges_internal.signed_by_with_a_refused_config_claims_no_signer
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-27
 func TestSignedByWithARefusedConfigClaimsNoSigner(t *testing.T) {
 	const path = "pzm/config"
 	tool := NewTool("demo", "testing", BuildInfo{})
@@ -123,6 +165,15 @@ func expectRefusalPanic(t *testing.T) {
 }
 
 // Cobra uses these type names in its diagnostic for a rejected flag value.
+//
+//	tests: Switch, Value, List, Tool.root
+//	behaviour: cobra reports switch, value and list as the types of the declared flags
+//	ft:id=pzm.edges_internal.cobra_sees_the_declared_flag_types
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestCobraSeesTheDeclaredFlagTypes(t *testing.T) {
 	tool := NewTool("demo", "testing", BuildInfo{})
 	cmd := NewCommand("look", "looks", "# look", "ExampleLook", reads, ranNothing)
@@ -146,6 +197,16 @@ func TestCobraSeesTheDeclaredFlagTypes(t *testing.T) {
 
 // The provenance diagnostic retains the original lookup error for callers
 // inside the framework that inspect its cause.
+//
+//	tests: Tool.settings, Tool.signedBy
+//	behaviour: with no home the settings keep the lookup error and signedBy wraps it
+//	ft:id=pzm.edges_internal.provenance_retains_the_home_lookup_failure
+//	ft:role=correctness
+//	ft:inputs=env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestProvenanceRetainsTheHomeLookupFailure(t *testing.T) {
 	t.Setenv("HOME", "")
 	t.Setenv("USERPROFILE", "")

@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -40,6 +42,15 @@ func importer() (*pzm.Tool, *heard) {
 
 // Flags and words mix, in any order, the way they are typed: the name
 // first, then the flags, or the flags first.
+//
+//	tests: Tool.Run, Call.Args, Call.Value, Call.On, Call.List
+//	behaviour: flags and words are read the same in any order and spelling
+//	ft:id=pzm.flag.flags_and_words_mix
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-18
 func TestFlagsAndWordsMix(t *testing.T) {
 	for _, asked := range [][]string{
 		{"import-agent", "ada", "--from", "old", "--loud",
@@ -62,6 +73,15 @@ func TestFlagsAndWordsMix(t *testing.T) {
 
 // A flag not given reads as nothing, and Given tells a value of nothing
 // given from no value at all.
+//
+//	tests: Call.Value, Call.Given, Call.On, Call.List
+//	behaviour: absent flags read as zero and Given tells an empty value from none
+//	ft:id=pzm.flag.a_flag_not_given
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-18
 func TestAFlagNotGiven(t *testing.T) {
 	tool, seen := importer()
 	if code, _, errs := run(tool, "import-agent", "ada"); code != exitOK ||
@@ -76,6 +96,15 @@ func TestAFlagNotGiven(t *testing.T) {
 }
 
 // A lone -- ends the flags: what follows is words, however it looks.
+//
+//	tests: Tool.Run, Call.Args
+//	behaviour: words after -- are arguments even when they look like flags
+//	ft:id=pzm.flag.two_hyphens_end_the_flags
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-18
 func TestTwoHyphensEndTheFlags(t *testing.T) {
 	tool, seen := importer()
 	code, _, errs := run(tool, "import-agent", "a", "--", "--loud", "-f")
@@ -89,6 +118,15 @@ func TestTwoHyphensEndTheFlags(t *testing.T) {
 // takes it: after =, or the next word, whatever it looks like, or the
 // rest of a short flag's cluster; pzm does not second-guess it. Short
 // switches cluster. doc/flags.md says each of these.
+//
+//	tests: Value, Switch, Call.Value
+//	behaviour: a value is the text after = or the next word or the rest of a cluster
+//	ft:id=pzm.flag.a_value_is_what_the_parser_takes
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-18
 func TestAValueIsWhatTheParserTakes(t *testing.T) {
 	for _, each := range []struct {
 		asked, from string
@@ -114,6 +152,16 @@ func TestAValueIsWhatTheParserTakes(t *testing.T) {
 // long form counts as given: that is the text the parser hands a bare
 // switch, and doc/flags.md says so. A list's empty value is an empty
 // list, and an empty item in one is refused.
+//
+//	tests: Switch, List, Call.On, Call.List
+//	behaviour: switches refuse values and lists refuse empty items but not emptiness
+//	ft:id=pzm.flag.a_switch_and_a_list_take_what_they_take
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-10-18
 func TestASwitchAndAListTakeWhatTheyTake(t *testing.T) {
 	for _, value := range []string{"true", "yes", "", "--loudly"} {
 		tool, seen := importer()
@@ -148,6 +196,15 @@ func TestASwitchAndAListTakeWhatTheyTake(t *testing.T) {
 
 // The tool's own flags are every verb's: before the verb, among its
 // words, and before a verb asked for by its flag.
+//
+//	tests: Tool.Flags, Call.Value
+//	behaviour: a tool flag is read before or after the verb
+//	ft:id=pzm.flag.the_tools_flags_are_every_verbs
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-18
 func TestTheToolsFlagsAreEveryVerbs(t *testing.T) {
 	for _, asked := range [][]string{
 		{"--roots", "r", "import-agent", "x"},
@@ -167,6 +224,16 @@ func TestTheToolsFlagsAreEveryVerbs(t *testing.T) {
 
 // The tool's own flags with no verb are refused: they are for a verb,
 // and none ran.
+//
+//	tests: Tool.Flags, Tool.Run
+//	behaviour: tool flags with no verb are refused with exit 2
+//	anti-test of: TestTheToolsFlagsAreEveryVerbs
+//	ft:id=pzm.flag.the_tools_flags_with_no_verb
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-18
 func TestTheToolsFlagsWithNoVerb(t *testing.T) {
 	tool, seen := importer()
 	code, out, errs := run(tool, "--roots", "r")
@@ -178,6 +245,16 @@ func TestTheToolsFlagsWithNoVerb(t *testing.T) {
 
 // A flag the parser will not take is refused in cobra's own words, with
 // nothing added, and the tool exits 2 having run nothing.
+//
+//	tests: Tool.Run
+//	behaviour: flag errors are printed in the parser's words and no verb runs
+//	ft:id=pzm.flag.flag_errors_are_cobras
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-18
 func TestFlagErrorsAreCobras(t *testing.T) {
 	for asked, says := range map[string]string{
 		"import-agent --bogus":   "unknown flag: --bogus",
@@ -205,6 +282,16 @@ func TestFlagErrorsAreCobras(t *testing.T) {
 }
 
 // A flag given twice is refused: which was meant is not pzm's to guess.
+//
+//	tests: Tool.Run, Switch, Value, List
+//	behaviour: repeating any kind of flag refuses the call
+//	ft:id=pzm.flag.a_flag_given_twice_is_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-18
 func TestAFlagGivenTwiceIsRefused(t *testing.T) {
 	for _, asked := range [][]string{
 		{"import-agent", "--from", "a", "--from", "b"},
@@ -222,6 +309,16 @@ func TestAFlagGivenTwiceIsRefused(t *testing.T) {
 }
 
 // A flag not made by Switch, Value or List keeps the tool from running.
+//
+//	tests: Flag, Tool.Verb, Tool.Check
+//	behaviour: a zero Flag stops the tool from running
+//	ft:id=pzm.flag.a_flag_pzm_did_not_make_is_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-18
 func TestAFlagPzmDidNotMakeIsRefused(t *testing.T) {
 	tool, seen := importer()
 	tool.Verb("v", verb.NoShort, "h", "p", "ExampleV", readsOnly, doNothing, pzm.Flag{})
@@ -234,6 +331,16 @@ func TestAFlagPzmDidNotMakeIsRefused(t *testing.T) {
 
 // A verb's flag found after its words is refused: the verb comes first,
 // so the flags after it are its own.
+//
+//	tests: Tool.Run
+//	behaviour: a verb flag that follows words is refused and nothing runs
+//	ft:id=pzm.flag.a_verb_asked_for_late_is_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-18
 func TestAVerbAskedForLateIsRefused(t *testing.T) {
 	tool, seen := built()
 	code, _, errs := run(tool, "x", "--foo-bar")
@@ -252,6 +359,16 @@ func TestAVerbAskedForLateIsRefused(t *testing.T) {
 
 // A verb or a flag named for what pzm gives every tool, or every verb of
 // a kind, is refused, saying so and where to read about it.
+//
+//	tests: Tool.Verb, Tool.Flags, Tool.Check
+//	behaviour: declaring a verb or flag pzm provides is refused with the reason
+//	ft:id=pzm.flag.what_pzm_gives_is_not_declared
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-18
 func TestWhatPzmGivesIsNotDeclared(t *testing.T) {
 	for _, tc := range []struct {
 		declaration refusedFlags
@@ -289,6 +406,16 @@ func (flags refusedFlags) apply(tool *pzm.Tool) {
 }
 
 // Flag collisions, reserved names and invalid names prevent even unrelated verbs from running.
+//
+//	tests: Tool.Verb, Tool.Flags, Tool.Check
+//	behaviour: any invalid or colliding flag stops every verb from running
+//	ft:id=pzm.flag.invalid_flags_prevent_dispatch
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestInvalidFlagsPreventDispatch(t *testing.T) {
 	for _, tc := range []struct {
 		why   string
@@ -316,6 +443,16 @@ func TestInvalidFlagsPreventDispatch(t *testing.T) {
 
 // A verb that asks for a flag it did not declare, or as another kind, is
 // a bug in the tool, and the panic says which.
+//
+//	tests: Call.On, Call.Value, Call.List, Call.Given
+//	behaviour: reading an undeclared or mistyped flag panics and names it
+//	ft:id=pzm.flag.asking_for_an_undeclared_flag_panics
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-18
 func TestAskingForAnUndeclaredFlagPanics(t *testing.T) {
 	for _, request := range []invalidFlag{
 		{getter: "switch", name: "nope"}, {getter: "value", name: "nope"}, {getter: "list", name: "nope"}, {getter: "given", name: "nope"}, {getter: "value", name: "loud"},
@@ -357,6 +494,15 @@ func expectFlagPanic(t *testing.T, request invalidFlag) {
 }
 
 // RunWith hands the verb what it reads; Run hands it standard input.
+//
+//	tests: Tool.Run, Tool.RunWith, Call.In
+//	behaviour: RunWith hands the verb its reader and Run hands it standard input
+//	ft:id=pzm.flag.a_verb_reads_what_it_is_given
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-18
 func TestAVerbReadsWhatItIsGiven(t *testing.T) {
 	tool, seen := importer()
 	var out, errs bytes.Buffer
@@ -376,6 +522,15 @@ func TestAVerbReadsWhatItIsGiven(t *testing.T) {
 
 // A verb's help lists its flags and the tool's, the tool's help the
 // tool's; for an agent, each flag is a line of its own.
+//
+//	tests: Tool.Run, Switch, Value, List
+//	behaviour: verb, tool and agent help list the declared flags
+//	ft:id=pzm.flag.help_says_the_flags
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-18
 func TestHelpSaysTheFlags(t *testing.T) {
 	tool, _ := importer()
 	_, out, _ := run(tool, "import-agent", "--help")
@@ -409,6 +564,15 @@ func TestHelpSaysTheFlags(t *testing.T) {
 
 // Anti-test: after a lone --, a word that starts with a hyphen is a word
 // for the verb, and the -- itself is not passed on.
+//
+//	tests: Tool.Run, Call.Args
+//	behaviour: a hyphen word after -- is passed to the verb without the --
+//	ft:id=pzm.flag.a_hyphen_word_after_two_hyphens_is_a_word
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-27
 func TestAHyphenWordAfterTwoHyphensIsAWord(t *testing.T) {
 	tool, seen := importer()
 	code, _, errs := run(tool, "import-agent", "--", "-fast")

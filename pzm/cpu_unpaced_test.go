@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 //go:build darwin || linux || freebsd || netbsd || openbsd || dragonfly
 
 package pzm_test
@@ -27,6 +29,16 @@ func declareBoth(t *testing.T, tool *pzm.Tool) {
 // delegating verbs, and refuses one; the same verbs in an ordinary tool
 // still need theirs. The two ways of saying what the check runs, a tool's
 // LegacyUnpaced and a verb's own facts, hold together.
+//
+//	tests: Tool.LegacyUnpaced, Tool.CheckShares
+//	behaviour: an unpaced tool needs and takes no workload, while an ordinary tool still needs one
+//	ft:id=pzm.cpu_unpaced.a_legacy_unpaced_tool_needs_no_workloads
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic;build-tags:darwin,linux,freebsd,netbsd,openbsd,dragonfly
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-09
 func TestALegacyUnpacedToolNeedsNoWorkloads(t *testing.T) {
 	legacy := pzm.NewTool("legacy", "keeps its old contract", pzm.BuildInfo{})
 	legacy.LegacyUnpaced()

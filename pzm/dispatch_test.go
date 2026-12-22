@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -97,6 +99,15 @@ func saidBy(tool *pzm.Tool, args []string) string {
 
 // Every list in the cases file does what the golden file says.
 // Reading a call differently shows here as a changed line.
+//
+//	tests: Tool.Run, pzm.New, Tool.Flags, Tool.Verb
+//	behaviour: each listed argument line gives the exit code and output the golden file records
+//	ft:id=pzm.dispatch.dispatch_is_held_to_the_golden
+//	ft:role=regression
+//	ft:inputs=fixture:testdata/dispatch-cases.txt;fixture:testdata/dispatch-golden.txt
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-23
 func TestDispatchIsHeldToTheGolden(t *testing.T) {
 	cases, err := os.ReadFile(casesFile)
 	if err != nil {

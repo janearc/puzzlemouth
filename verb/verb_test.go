@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package verb_test
 
 import (
@@ -28,6 +30,15 @@ func declared(t *testing.T) *verb.Verb {
 
 // A verb says back every part it was declared with, and its long flag is
 // its name.
+//
+//	tests: verb.New, Verb.Name, Verb.Long, Verb.Short, Verb.Help, Verb.Example, Verb.Page
+//	behaviour: New keeps every declared part and derives the long flag from the name
+//	ft:id=verb.verb.a_verb_says_what_it_was_declared_with
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestAVerbSaysWhatItWasDeclaredWith(t *testing.T) {
 	made := declared(t)
 	if made.Name() != "foo-bar" || made.Long() != "--foo-bar" ||
@@ -42,6 +53,16 @@ func TestAVerbSaysWhatItWasDeclaredWith(t *testing.T) {
 }
 
 // A verb with no short flag has none to say.
+//
+//	tests: verb.New, Verb.Short
+//	behaviour: a verb declared with NoShort reports an empty short flag
+//	ft:id=verb.verb.a_short_flag_is_optional
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-10-14
 func TestAShortFlagIsOptional(t *testing.T) {
 	made, err := verb.New("age", verb.NoShort, "which commit this is",
 		"# age", "ExampleAge", readsOnly)
@@ -54,6 +75,16 @@ func TestAShortFlagIsOptional(t *testing.T) {
 }
 
 // New refuses every part that cannot be what it says, and says which.
+//
+//	tests: verb.New
+//	behaviour: a bad name, short, help, page or example is refused and the refusal names that part
+//	anti-test of: TestAVerbSaysWhatItWasDeclaredWith
+//	ft:id=verb.verb.new_refuses_what_cannot_be
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestNewRefusesWhatCannotBe(t *testing.T) {
 	long := strings.Repeat("x", tooWide)
 	cases := []struct {
@@ -89,6 +120,16 @@ func TestNewRefusesWhatCannotBe(t *testing.T) {
 
 // A short flag is a letter or a digit, any of them, and nothing beside
 // them; the zero Short is no short flag at all.
+//
+//	tests: verb.New, Verb.Short
+//	behaviour: ASCII letters and digits are accepted as short flags and their neighbours are refused
+//	ft:id=verb.verb.short_flags_are_letters_and_digits
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-10-14
 func TestShortFlagsAreLettersAndDigits(t *testing.T) {
 	for _, short := range "azAZ09" {
 		made, err := verb.New("foo", verb.Short(short), "h", "p", "ExampleFoo", readsOnly)
@@ -110,6 +151,15 @@ func TestShortFlagsAreLettersAndDigits(t *testing.T) {
 
 // Help of exactly seventy characters is allowed; the count is in
 // characters, not bytes.
+//
+//	tests: verb.New
+//	behaviour: help of seventy two-byte characters is accepted
+//	ft:id=verb.verb.help_is_counted_in_characters
+//	ft:role=regression
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestHelpIsCountedInCharacters(t *testing.T) {
 	help := verb.Help(strings.Repeat("é", widest))
 	if _, err := verb.New("foo", 'f', help, "p", "ExampleFoo", readsOnly); err != nil {
@@ -149,6 +199,16 @@ var broken = fstest.MapFS{
 
 // Check and ExampleSources say so when a test file does not parse, rather than
 // answering from the files that did.
+//
+//	tests: verb.Check, verb.ExampleSources
+//	behaviour: a test file that does not parse is an error naming the file
+//	ft:id=verb.verb.a_broken_test_file_is_said
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-14
 func TestABrokenTestFileIsSaid(t *testing.T) {
 	if err := verb.Check(broken, declared(t)); err == nil ||
 		!strings.Contains(err.Error(), "broken_test.go") {
@@ -175,6 +235,16 @@ func (tests unread) ReadFile(name string) ([]byte, error) {
 }
 
 // Check and ExampleSources pass on the error when a test file cannot be read.
+//
+//	tests: verb.Check, verb.ExampleSources
+//	behaviour: an error reading a test file is passed on to the caller
+//	ft:id=verb.verb.an_unread_test_file_is_said
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-14
 func TestAnUnreadTestFileIsSaid(t *testing.T) {
 	tests := unread{fstest.MapFS{"foo_test.go": source["foo_test.go"],
 		"gone_test.go": {Data: []byte("package foo_test")}}}
@@ -188,6 +258,16 @@ func TestAnUnreadTestFileIsSaid(t *testing.T) {
 
 // A function named like an example that go test would not run, because
 // it takes an argument, is not an example.
+//
+//	tests: verb.Check, verb.ExampleSources
+//	behaviour: a function named like an example that takes an argument is not an example
+//	ft:id=verb.verb.only_real_examples_count
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-14
 func TestOnlyRealExamplesCount(t *testing.T) {
 	made, err := verb.New("foo", 'f', "h", "p", "ExampleWithArgs", readsOnly)
 	if err != nil {
@@ -204,6 +284,15 @@ func TestOnlyRealExamplesCount(t *testing.T) {
 
 // Check passes a verb whose example is in the source and holds its
 // output, so go test runs it and compares what it prints.
+//
+//	tests: verb.Check
+//	behaviour: a verb whose example is present and has an Output comment passes
+//	ft:id=verb.verb.check_passes_a_held_example
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestCheckPassesAHeldExample(t *testing.T) {
 	if err := verb.Check(source, declared(t)); err != nil {
 		t.Error(err)
@@ -212,6 +301,16 @@ func TestCheckPassesAHeldExample(t *testing.T) {
 
 // Check refuses a verb whose example is missing, or prints without an
 // Output comment, which go test would compile but never compare.
+//
+//	tests: verb.Check, verb.ExampleSources
+//	behaviour: a missing example or one with no Output comment is refused and not shown
+//	anti-test of: TestCheckPassesAHeldExample
+//	ft:id=verb.verb.check_refuses_an_example_that_can_drift
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestCheckRefusesAnExampleThatCanDrift(t *testing.T) {
 	for name, says := range map[verb.Example]string{
 		"ExampleMissing": "not in the tests", "ExampleUnheld": "no Output"} {
@@ -232,6 +331,16 @@ func TestCheckRefusesAnExampleThatCanDrift(t *testing.T) {
 }
 
 // Check refuses two verbs with one name, or one short flag.
+//
+//	tests: verb.Check
+//	behaviour: two verbs sharing a name or a short flag are refused
+//	anti-test of: TestIndependentVerbsMayBothOmitShort
+//	ft:id=verb.verb.check_refuses_two_of_one
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestCheckRefusesTwoOfOne(t *testing.T) {
 	again, err := verb.New("foo-bar", 'g', "h", "p", "ExampleFooBar", readsOnly)
 	if err != nil {
@@ -250,6 +359,15 @@ func TestCheckRefusesTwoOfOne(t *testing.T) {
 
 // ExampleSources is the example as it is written, the whole function, for the
 // code window in visualdocs.
+//
+//	tests: verb.ExampleSources
+//	behaviour: the source returned for an example is the whole function as written
+//	ft:id=verb.verb.example_sources_is_the_example_as_written
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestExampleSourcesIsTheExampleAsWritten(t *testing.T) {
 	examples, err := verb.ExampleSources(source)
 	if err != nil {
@@ -261,6 +379,17 @@ func TestExampleSourcesIsTheExampleAsWritten(t *testing.T) {
 	}
 }
 
+// TestZeroValueShortIsThePublicNoShortDefault
+//
+//	tests: verb.Short, verb.New, verb.NewFlag
+//	behaviour: the zero value of Short gives a verb and a flag no short form
+//	ft:id=verb.verb.zero_value_short_is_the_public_no_short_default
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestZeroValueShortIsThePublicNoShortDefault(t *testing.T) {
 	var short verb.Short
 	command, err := verb.New("run", short, "run", "# run", "Example_run", readsOnly)
@@ -275,6 +404,15 @@ func TestZeroValueShortIsThePublicNoShortDefault(t *testing.T) {
 
 // Two declarations may both omit their short name. Giving them the same
 // explicit short name must still fail when their long names differ.
+//
+//	tests: verb.New, verb.Check
+//	behaviour: verbs may both lack a short flag while a shared explicit one is refused
+//	ft:id=verb.verb.independent_verbs_may_both_omit_short
+//	ft:role=regression
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestIndependentVerbsMayBothOmitShort(t *testing.T) {
 	for _, short := range []verb.Short{verb.NoShort, 'x'} {
 		first, err := verb.New("first", short, "first", "# first", "ExampleFooBar", readsOnly)

@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package daemon_test
 
 import (
@@ -46,6 +48,17 @@ func TestMain(suite *testing.M) {
 	}
 	goleak.VerifyTestMain(suite, goleak.IgnoreCurrent())
 }
+
+// TestLifecycleAndControl
+//
+//	tests: daemon.New, Service.WithReporter, Service.WithHook, Service.Serve, Endpoint.Request
+//	behaviour: a served daemon guards control with a token and stops its hooks in reverse order
+//	ft:id=daemon.service.lifecycle_and_control
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=wall-clock
+//	ft:objective=none
+//	added: 2026-12-05
 func TestLifecycleAndControl(t *testing.T) {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -83,6 +96,18 @@ func TestLifecycleAndControl(t *testing.T) {
 		t.Fatal(order)
 	}
 }
+
+// TestStartupFailureRollsBack
+//
+//	tests: Service.WithHook, Service.Serve
+//	behaviour: a failing start hook returns its error after the earlier hook is stopped
+//	anti-test of: TestLifecycleAndControl
+//	ft:id=daemon.service.startup_failure_rolls_back
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=wall-clock
+//	ft:objective=none
+//	added: 2026-12-05
 func TestStartupFailureRollsBack(t *testing.T) {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -98,6 +123,16 @@ func TestStartupFailureRollsBack(t *testing.T) {
 	http.DefaultClient.CloseIdleConnections()
 }
 
+// TestDetachedCommands
+//
+//	tests: Service.Declare, pzm.Tool.Run
+//	behaviour: start detaches a child that status, health, logs and stop then reach
+//	ft:id=daemon.service.detached_commands
+//	ft:role=correctness
+//	ft:inputs=temp-files;env;child-process
+//	ft:constraints=wall-clock
+//	ft:objective=none
+//	added: 2026-12-05
 func TestDetachedCommands(t *testing.T) {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -138,6 +173,17 @@ func TestDetachedCommands(t *testing.T) {
 	}
 }
 
+// TestServiceRefusesNoPortAndUnusableState
+//
+//	tests: Service.Serve, daemon.New
+//	behaviour: a zero port, a taken port and a file as state directory are each refused
+//	ft:id=daemon.service.service_refuses_no_port_and_unusable_state
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=wall-clock
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestServiceRefusesNoPortAndUnusableState(t *testing.T) {
 	service := daemon.Service{}
 	if err := service.Serve(refusalContext(t), t.TempDir()); err == nil || !strings.Contains(err.Error(), "nonzero port") {
@@ -179,6 +225,17 @@ func (reporter *counterReporter) ReportCounter(name string, _ map[string]string,
 	counter.(*atomic.Int64).Add(delta)
 }
 
+// TestCredentialPublicationFailurePreventsStartup
+//
+//	tests: Service.Serve, Service.WithHook
+//	behaviour: an unwritable token stops startup before any hook and leaves no staging file
+//	ft:id=daemon.service.credential_publication_failure_prevents_startup
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=wall-clock
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestCredentialPublicationFailurePreventsStartup(t *testing.T) {
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -201,6 +258,17 @@ func TestCredentialPublicationFailurePreventsStartup(t *testing.T) {
 	}
 }
 
+// TestDryRunPreservesAbsentState
+//
+//	tests: Service.Declare, pzm.Tool.RunWith
+//	behaviour: start, serve and stop with --dry-run only say so and create no state
+//	ft:id=daemon.service.dry_run_preserves_absent_state
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestDryRunPreservesAbsentState(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -221,6 +289,17 @@ func TestDryRunPreservesAbsentState(t *testing.T) {
 	}
 }
 
+// TestServiceCommandsRefuseAnUnavailableHome
+//
+//	tests: Service.Declare, pzm.Tool.RunWith
+//	behaviour: with no home directory a service command fails and prints nothing to stdout
+//	ft:id=daemon.service.service_commands_refuse_an_unavailable_home
+//	ft:role=correctness
+//	ft:inputs=env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestServiceCommandsRefuseAnUnavailableHome(t *testing.T) {
 	t.Setenv("HOME", "")
 	t.Setenv("USERPROFILE", "")

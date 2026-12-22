@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -13,6 +15,17 @@ import (
 	"github.com/janearc/puzzlemouth/pzm"
 )
 
+// TestCheckImportsFindsOnlyModuleProductionFiles
+//
+//	tests: CheckParserImports
+//	behaviour: flag imports are reported only in the module's production files
+//	ft:id=pzm.source_integration.check_imports_finds_only_module_production_files
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestCheckImportsFindsOnlyModuleProductionFiles(t *testing.T) {
 	files := fstest.MapFS{}
 	for _, name := range []string{"testdata/a.go", "vendor/b/c.go", "_cache/d.go", ".git/e.go", "submodule/main.go", "also_test.go", "README.md"} {
@@ -56,6 +69,18 @@ func (source unreadableSource) ReadDir(name string) ([]fs.DirEntry, error) {
 	}
 	return source.MapFS.ReadDir(name)
 }
+
+// TestImportGatePreservesSourceReadErrors
+//
+//	tests: CheckParserImports
+//	behaviour: a directory or file read error is returned to the caller
+//	ft:id=pzm.source_integration.import_gate_preserves_source_read_errors
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestImportGatePreservesSourceReadErrors(t *testing.T) {
 	files := fstest.MapFS{"pkg/source.go": {Data: []byte("package demo")}}
 	for _, path := range []string{"pkg", "pkg/source.go"} {
@@ -66,6 +91,17 @@ func TestImportGatePreservesSourceReadErrors(t *testing.T) {
 	}
 }
 
+// TestImportGateUsesTheDecodedGoImportPath
+//
+//	tests: CheckParserImports
+//	behaviour: escaped and raw spellings of flag are caught and bad escapes refused
+//	ft:id=pzm.source_integration.import_gate_uses_the_decoded_go_import_path
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestImportGateUsesTheDecodedGoImportPath(t *testing.T) {
 	for _, literal := range []string{"`flag`", `"fl\x61g"`} {
 		source := fstest.MapFS{"source.go": {Data: []byte("package fixture\nimport " + literal + "\n")}}
@@ -83,6 +119,17 @@ func TestImportGateUsesTheDecodedGoImportPath(t *testing.T) {
 // home directory used by every invocation of the consumer itself.
 var compilerEnvironment = os.Environ()
 
+// TestNativeDispatchRefusesForeignFlagsBeforeShowingHelp
+//
+//	tests: Tool.RunWith
+//	behaviour: a built binary with a foreign flag exits 2 before any help
+//	ft:id=pzm.source_integration.native_dispatch_refuses_foreign_flags_before_showing_help
+//	ft:role=correctness
+//	ft:inputs=fixture:../internal/soleparser/testdata/consumer;temp-files;child-process;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestNativeDispatchRefusesForeignFlagsBeforeShowingHelp(t *testing.T) {
 	exe := filepath.Join(t.TempDir(), "foreign.exe")
 	build := exec.CommandContext(t.Context(), "go", "build", "-o", exe, "../internal/soleparser/testdata/consumer")

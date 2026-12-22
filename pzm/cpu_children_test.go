@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 //go:build darwin || linux || freebsd || netbsd || openbsd || dragonfly
 
 package pzm_test
@@ -19,6 +21,16 @@ import (
 
 // Exercise a real external worker. The parent provides the idler, while
 // the child's work can only be observed through reaped-child accounting.
+//
+//	tests: Tool.CheckShares, CPUWorkload.WithReport, Call.Share
+//	behaviour: child process CPU counts against the share, so only the paced worker passes
+//	ft:id=pzm.cpu_children.cpu_of_external_worker
+//	ft:role=correctness
+//	ft:inputs=env;child-process
+//	ft:constraints=wall-clock;build-tags:darwin,linux,freebsd,netbsd,openbsd,dragonfly
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestCPUOfExternalWorker(t *testing.T) {
 	if os.Getenv("PZM_TEST_CHILD_HASH") == "1" {
 		start, err := cputime.Workload()

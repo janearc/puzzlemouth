@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package share_test
 
 import (
@@ -11,6 +13,16 @@ import (
 )
 
 // Run the public idler on the Go timer implementation under synthetic time.
+//
+//	tests: share.New, Share.CountUnits, Idler.Begin, Idler.Idle
+//	behaviour: the real timer paces a unit and a cancel during a wait ends it uncounted
+//	ft:id=share.wall.wall_wait_completes
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic;wall-clock
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestWallWaitCompletes(t *testing.T) { synctest.Test(t, verifyWallWait) }
 
 func verifyWallWait(t *testing.T) {

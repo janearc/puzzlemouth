@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 //go:build darwin || linux || freebsd || netbsd || openbsd || dragonfly
 
 package cputime_test
@@ -13,6 +15,16 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// TestWorkloadIncludesReapedCPU
+//
+//	tests: cputime.Workload
+//	behaviour: the workload includes the CPU of a child that has been reaped
+//	ft:id=cputime.usage_unix.workload_includes_reaped_cpu
+//	ft:role=correctness
+//	ft:inputs=env;child-process
+//	ft:constraints=wall-clock;build-tags:darwin,linux,freebsd,netbsd,openbsd,dragonfly
+//	ft:objective=none
+//	added: 2026-12-05
 func TestWorkloadIncludesReapedCPU(t *testing.T) {
 	if os.Getenv("PZM_RUSAGE_CHILD") == "1" {
 		duration := time.Duration(policy.Int("cpu-child-fixture-ms")) * time.Millisecond
@@ -41,6 +53,16 @@ func TestWorkloadIncludesReapedCPU(t *testing.T) {
 
 // Own is the process's own CPU: a child it reaps adds none, so after a
 // busy child the own reading is the self reading, not the whole.
+//
+//	tests: cputime.Own
+//	behaviour: a reaped child adds nothing to the process's own CPU time
+//	anti-test of: TestWorkloadIncludesReapedCPU
+//	ft:id=cputime.usage_unix.own_leaves_out_reaped_cpu
+//	ft:role=correctness
+//	ft:inputs=env;child-process
+//	ft:constraints=wall-clock;build-tags:darwin,linux,freebsd,netbsd,openbsd,dragonfly
+//	ft:objective=none
+//	added: 2026-12-09
 func TestOwnLeavesOutReapedCPU(t *testing.T) {
 	if os.Getenv("PZM_RUSAGE_CHILD") == "1" {
 		duration := time.Duration(policy.Int("cpu-child-fixture-ms")) * time.Millisecond

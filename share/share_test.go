@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package share_test
 
 import (
@@ -43,6 +45,16 @@ func idleFor(t *testing.T, idler *share.Idler) time.Duration {
 	return time.Since(start)
 }
 
+// TestACoreAndAHalfIsTwoWorkersAtThreeQuarters
+//
+//	tests: share.New, Share.Workers, Share.Each
+//	behaviour: a share of 1.5 cores is granted as two workers of 0.75 each
+//	ft:id=share.share.a_core_and_a_half_is_two_workers_at_three_quarters
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-11-08
 func TestACoreAndAHalfIsTwoWorkersAtThreeQuarters(t *testing.T) {
 	const cores = 1.5 // Defined as a core and a half.
 	const workers = 2 // Defined by rounding up the requested cores.
@@ -55,6 +67,17 @@ func TestACoreAndAHalfIsTwoWorkersAtThreeQuarters(t *testing.T) {
 	}
 }
 
+// TestWhatIsNoShareIsRefused
+//
+//	tests: share.New
+//	behaviour: zero, negative, NaN, infinite and more than all cores are refused
+//	anti-test of: TestACoreAndAHalfIsTwoWorkersAtThreeQuarters
+//	ft:id=share.share.what_is_no_share_is_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-11-08
 func TestWhatIsNoShareIsRefused(t *testing.T) {
 	const noCores = 0 // Defined empty CPU allowance.
 	for _, cores := range []float64{noCores, -quarter, math.NaN(), math.Inf(whole), float64(runtime.NumCPU()) + quarter} {
@@ -64,6 +87,17 @@ func TestWhatIsNoShareIsRefused(t *testing.T) {
 	}
 }
 
+// TestTheZeroShareRefusesBeforeWork
+//
+//	tests: share.Share, Share.Workers, Share.Each, Share.Idler, Idler.Begin, Idler.Idle
+//	behaviour: a zero Share grants nothing and its idler refuses Begin and Idle
+//	ft:id=share.share.the_zero_share_refuses_before_work
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-11-08
 func TestTheZeroShareRefusesBeforeWork(t *testing.T) {
 	var empty share.Share
 	const noWorkers = 0 // Defined as the worker count of an uninitialized grant.
@@ -79,6 +113,17 @@ func TestTheZeroShareRefusesBeforeWork(t *testing.T) {
 	}
 }
 
+// TestIdleWithoutBeginIsRefused
+//
+//	tests: Idler.Idle
+//	behaviour: Idle is an error when no unit was begun
+//	ft:id=share.share.idle_without_begin_is_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-11-08
 func TestIdleWithoutBeginIsRefused(t *testing.T) {
 	idler := budgetOf(t, quarter).Idler()
 	if err := idler.Idle(t.Context()); err == nil {
@@ -86,6 +131,17 @@ func TestIdleWithoutBeginIsRefused(t *testing.T) {
 	}
 }
 
+// TestBeginTwiceIsRefused
+//
+//	tests: Idler.Begin
+//	behaviour: a second Begin before Idle is an error
+//	ft:id=share.share.begin_twice_is_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-11-08
 func TestBeginTwiceIsRefused(t *testing.T) {
 	idler := budgetOf(t, quarter).Idler()
 	beginWork(t, idler)
@@ -94,6 +150,16 @@ func TestBeginTwiceIsRefused(t *testing.T) {
 	}
 }
 
+// TestOnlyTheWorkSinceBeginCounts
+//
+//	tests: Idler.Begin, Idler.Idle
+//	behaviour: time before Begin adds nothing to the wait
+//	ft:id=share.share.only_the_work_since_begin_counts
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic;wall-clock
+//	ft:objective=none
+//	added: 2026-11-08
 func TestOnlyTheWorkSinceBeginCounts(t *testing.T) { synctest.Test(t, queuedWork) }
 
 func queuedWork(t *testing.T) {
@@ -106,6 +172,16 @@ func queuedWork(t *testing.T) {
 	}
 }
 
+// TestEachUnitOwesOnlyForItself
+//
+//	tests: Idler.Begin, Idler.Idle
+//	behaviour: a quarter core waits three times each unit's own work
+//	ft:id=share.share.each_unit_owes_only_for_itself
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic;wall-clock
+//	ft:objective=none
+//	added: 2026-11-08
 func TestEachUnitOwesOnlyForItself(t *testing.T) { synctest.Test(t, consecutiveUnits) }
 
 func consecutiveUnits(t *testing.T) {
@@ -119,6 +195,16 @@ func consecutiveUnits(t *testing.T) {
 	}
 }
 
+// TestACancelledWaitLeavesNoDebt
+//
+//	tests: Share.CountUnits, Idler.Begin, Idler.Idle
+//	behaviour: a cancelled wait is not counted and is not added to the next unit
+//	ft:id=share.share.a_cancelled_wait_leaves_no_debt
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic;wall-clock
+//	ft:objective=none
+//	added: 2026-11-08
 func TestACancelledWaitLeavesNoDebt(t *testing.T) { synctest.Test(t, canceledThenCompleted) }
 
 func canceledThenCompleted(t *testing.T) {
@@ -138,6 +224,17 @@ func canceledThenCompleted(t *testing.T) {
 	}
 }
 
+// TestAccountingTracksOnlySuccessfulUnitsAcrossWorkers
+//
+//	tests: share.New, Share.CountUnits, Idler.Idle
+//	behaviour: idlers share one count, full cores never wait and cancelled units are left out
+//	ft:id=share.share.accounting_tracks_only_successful_units_across_workers
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic;wall-clock
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestAccountingTracksOnlySuccessfulUnitsAcrossWorkers(t *testing.T) {
 	synctest.Test(t, countAcrossWorkers)
 }
@@ -173,6 +270,15 @@ func countAcrossWorkers(t *testing.T) {
 
 // A measured copy counts its own workers. Work on the original or on a
 // second measured copy must leave the first counter alone.
+//
+//	tests: Share.CountUnits, Share.Idler, Idler.Idle
+//	behaviour: each counted copy counts only the units run through itself
+//	ft:id=share.share.measured_shares_keep_separate_counts
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestMeasuredSharesKeepSeparateCounts(t *testing.T) {
 	original := budgetOf(t, whole)
 	first, firstCount := original.CountUnits()

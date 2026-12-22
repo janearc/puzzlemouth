@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package numbers_test
 
 import (
@@ -29,6 +31,16 @@ func without(text string, parts ...string) string {
 
 // Anti-test: Read refuses a measured number with no source. It refuses one
 // with no key, and one with no where. The refusal names the number.
+//
+//	tests: numbers.Read
+//	behaviour: a measured number without its source, key or place in it is refused
+//	anti-test of: TestAMeasuredNumberNeedsNoPage
+//	ft:id=numbers.wire_edges.a_measured_number_missing_its_source_part_is_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAMeasuredNumberMissingItsSourcePartIsRefused(t *testing.T) {
 	whole := sourceLines["key"] + sourceLines["where"] +
 		sourceLines["page"] + sourceLines["text"]
@@ -51,6 +63,15 @@ func TestAMeasuredNumberMissingItsSourcePartIsRefused(t *testing.T) {
 
 // The page of a source is not needed: a measured number with a source of
 // the other three parts is read.
+//
+//	tests: numbers.Read, Source.Key
+//	behaviour: a measured number whose source has no page is read
+//	ft:id=numbers.wire_edges.a_measured_number_needs_no_page
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAMeasuredNumberNeedsNoPage(t *testing.T) {
 	file := without(sound, sourceLines["page"])
 	read, err := numbers.Read("good.yaml", []byte(file))
@@ -65,6 +86,15 @@ func TestAMeasuredNumberNeedsNoPage(t *testing.T) {
 
 // Read refuses a quoted name that is a number in another base. The reader
 // strips the quotes before the code sees the name, so it cannot tell.
+//
+//	tests: numbers.Read
+//	behaviour: quoting does not let a name in another number base through
+//	ft:id=numbers.wire_edges.a_quoted_name_that_is_a_number_in_another_base_is_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAQuotedNameThatIsANumberInAnotherBaseIsRefused(t *testing.T) {
 	for _, name := range []string{"'0x10'", "\"0X1f\"", "'0o7'", "'0b11'",
 		"'-0x10'"} {
@@ -77,6 +107,16 @@ func TestAQuotedNameThatIsANumberInAnotherBaseIsRefused(t *testing.T) {
 }
 
 // Anti-test: quoted names that are no number in any base are taken.
+//
+//	tests: numbers.Read
+//	behaviour: quoted names that are numbers in no base are accepted
+//	anti-test of: TestAQuotedNameThatIsANumberInAnotherBaseIsRefused
+//	ft:id=numbers.wire_edges.a_quoted_name_that_is_no_number_is_taken
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAQuotedNameThatIsNoNumberIsTaken(t *testing.T) {
 	for _, name := range []string{"'0xg'", "\"0o8\"", "'x0x10'"} {
 		if _, err := readNamed("good.yaml", name); err != nil {

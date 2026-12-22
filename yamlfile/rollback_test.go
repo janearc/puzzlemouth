@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package yamlfile_test
 
 import (
@@ -6,6 +8,17 @@ import (
 	"github.com/janearc/puzzlemouth/yamlfile"
 )
 
+// TestRollbackMutableDefaults
+//
+//	tests: yamlfile.Read
+//	behaviour: a refused update leaves default maps and pointed values unchanged
+//	ft:id=yamlfile.rollback.rollback_mutable_defaults
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestRollbackMutableDefaults(t *testing.T) {
 	x := "original"
 	config := struct {
@@ -17,6 +30,17 @@ func TestRollbackMutableDefaults(t *testing.T) {
 	}
 }
 
+// TestDocumentFreeInputPreservesOpaqueDefaults
+//
+//	tests: yamlfile.Read
+//	behaviour: input with no document leaves opaque defaults, while a document is refused
+//	ft:id=yamlfile.rollback.document_free_input_preserves_opaque_defaults
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestDocumentFreeInputPreservesOpaqueDefaults(t *testing.T) {
 	value := struct{ private map[string]string }{map[string]string{"keep": "opaque"}}
 	for _, text := range []string{"", "#", "#first\n\n # second\n", "\ufeff# only comments\n"} {
@@ -31,6 +55,16 @@ func TestDocumentFreeInputPreservesOpaqueDefaults(t *testing.T) {
 	}
 }
 
+// TestUTF16CommentOnlyStreamPreservesDefaults
+//
+//	tests: yamlfile.Read
+//	behaviour: a UTF-16 stream of comments leaves the value untouched
+//	ft:id=yamlfile.rollback.utf16_comment_only_stream_preserves_defaults
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/comment-only-utf16.yml
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestUTF16CommentOnlyStreamPreservesDefaults(t *testing.T) {
 	value := struct{ private chan int }{make(chan int)}
 	original := value
@@ -43,6 +77,17 @@ func TestUTF16CommentOnlyStreamPreservesDefaults(t *testing.T) {
 	}
 }
 
+// TestSettingsAfterComment
+//
+//	tests: yamlfile.Read
+//	behaviour: settings after a comment are read with every YAML line ending
+//	ft:id=yamlfile.rollback.settings_after_comment
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestSettingsAfterComment(t *testing.T) {
 	for _, end := range []string{"\n", "\r", "\r\n", "\u0085", "\u2028", "\u2029"} {
 		value := struct{ Name string }{"default"}
@@ -56,6 +101,16 @@ func TestSettingsAfterComment(t *testing.T) {
 	}
 }
 
+// TestReadPreservesOverlappingDefaults
+//
+//	tests: yamlfile.Read
+//	behaviour: overlapping default slices stay shared, with their capacity, apart from the original
+//	ft:id=yamlfile.rollback.read_preserves_overlapping_defaults
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestReadPreservesOverlappingDefaults(t *testing.T) {
 	base := []string{"first", "second", "third", "last"}
 	type view []string

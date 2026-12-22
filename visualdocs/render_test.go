@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package visualdocs_test
 
 import (
@@ -15,6 +17,16 @@ import (
 
 func say(pzm.Call) error { return nil }
 
+// TestManualContainsDeclaredPageAndRunnableExample
+//
+//	tests: visualdocs.Write, pzm.NewCommand
+//	behaviour: a manual holds the verb's page and the source of its example
+//	ft:id=visualdocs.render.manual_contains_declared_page_and_runnable_example
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestManualContainsDeclaredPageAndRunnableExample(t *testing.T) {
 	tool := pzm.New("sample", "sample", "", "", "", "")
 	facts := verb.NewFacts(verb.WritesNothing, verb.LeavesAlone, verb.ThisMachine, verb.NoOne, verb.Light)
@@ -27,6 +39,17 @@ func TestManualContainsDeclaredPageAndRunnableExample(t *testing.T) {
 	}
 }
 
+// TestManualToRegularFilePreservesMarkdownAndRefusesInvalidSource
+//
+//	tests: visualdocs.Write, Tool.Markdown
+//	behaviour: a file gets the plain markdown and an invalid tool is an error
+//	ft:id=visualdocs.render.manual_to_regular_file_preserves_markdown_and_refuses_invalid_source
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestManualToRegularFilePreservesMarkdownAndRefusesInvalidSource(t *testing.T) {
 	file, err := os.CreateTemp(t.TempDir(), "manual")
 	if err != nil {
@@ -51,6 +74,16 @@ func TestManualToRegularFilePreservesMarkdownAndRefusesInvalidSource(t *testing.
 }
 
 // A broken output stream must reach the caller even when the manual is valid.
+//
+//	tests: visualdocs.Write
+//	behaviour: the reader's error reaches the caller when the pipe is closed
+//	ft:id=visualdocs.render.manual_propagates_reader_failure
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestManualPropagatesReaderFailure(t *testing.T) {
 	input, output := io.Pipe()
 	defer output.Close()

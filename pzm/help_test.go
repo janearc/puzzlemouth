@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -32,6 +34,15 @@ func helped() *pzm.Tool {
 }
 
 // --help, -h, help, and nothing at all, each say the tool's help.
+//
+//	tests: Tool.Run
+//	behaviour: help flags, help and no arguments print the tool's help
+//	ft:id=pzm.help.the_tools_help
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestTheToolsHelp(t *testing.T) {
 	for _, asked := range [][]string{{"--help"}, {"-h"}, {"help"}, {}} {
 		code, out, errs := run(helped(), asked...)
@@ -42,6 +53,15 @@ func TestTheToolsHelp(t *testing.T) {
 }
 
 // A verb's own help says what it does and every way to ask for it.
+//
+//	tests: Tool.Run
+//	behaviour: a verb's help gives its line, every way to call it and its page
+//	ft:id=pzm.help.a_verbs_help
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestAVerbsHelp(t *testing.T) {
 	cases := map[string][]string{
 		"demo foo-bar [ARGS]: foos the bar\n" +
@@ -83,6 +103,15 @@ const readOnlyWords = "writes nothing; leaves what is there; stays on " +
 
 // --agent-help says the tool to an agent, and is one verb at a time like
 // any other.
+//
+//	tests: Tool.Run
+//	behaviour: agent help is one line per item and cannot be combined with a verb
+//	ft:id=pzm.help.the_tools_agent_help
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestTheToolsAgentHelp(t *testing.T) {
 	code, out, errs := run(helped(), "--agent-help")
 	if code != exitOK || out != agentHelp {
@@ -93,6 +122,17 @@ func TestTheToolsAgentHelp(t *testing.T) {
 	}
 }
 
+// TestBuiltinSyntaxRefusesSurplusArguments
+//
+//	tests: Tool.Run
+//	behaviour: age, who and help refuse extra arguments
+//	ft:id=pzm.help.builtin_syntax_refuses_surplus_arguments
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-07
 func TestBuiltinSyntaxRefusesSurplusArguments(t *testing.T) {
 	for _, args := range [][]string{
 		{"age", "extra"}, {"--age", "extra"}, {"who", "extra"},
@@ -107,6 +147,16 @@ func TestBuiltinSyntaxRefusesSurplusArguments(t *testing.T) {
 }
 
 // The names pzm answers to itself cannot be a tool's verbs.
+//
+//	tests: Tool.Verb, Tool.Check
+//	behaviour: a verb named for a built-in fails Check
+//	ft:id=pzm.help.pzms_own_names_are_taken
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-14
 func TestPzmsOwnNamesAreTaken(t *testing.T) {
 	for _, name := range []string{"help", "agent-help", "age", "who"} {
 		tool, _ := built()
@@ -118,6 +168,16 @@ func TestPzmsOwnNamesAreTaken(t *testing.T) {
 	}
 }
 
+// TestVerbHelpReflectsLaterDeclarations
+//
+//	tests: Tool.Flags, Tool.RunWith
+//	behaviour: verb help includes a tool flag declared after help was first shown
+//	ft:id=pzm.help.verb_help_reflects_later_declarations
+//	ft:role=regression
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestVerbHelpReflectsLaterDeclarations(t *testing.T) {
 	tool := helped()
 	var first strings.Builder

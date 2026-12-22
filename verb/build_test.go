@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package verb_test
 
 import (
@@ -64,6 +66,15 @@ func leftOut() map[string]*fstest.MapFile {
 
 // Check refuses an example that go test does not run because it
 // leaves its file out. The manual omits the example.
+//
+//	tests: verb.Check, verb.ExampleSources
+//	behaviour: an example only in a file this build leaves out is refused and not indexed
+//	ft:id=verb.build.an_example_in_a_file_left_out_is_refused
+//	ft:role=regression
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAnExampleInAFileLeftOutIsRefused(t *testing.T) {
 	const noExamples = 0 // Defined result when every example file is excluded.
 	for name, file := range leftOut() {
@@ -80,6 +91,16 @@ func TestAnExampleInAFileLeftOutIsRefused(t *testing.T) {
 }
 
 // Anti-test: Check holds an example in a file go test does compile.
+//
+//	tests: verb.Check, verb.ExampleSources
+//	behaviour: an example in a file built for this system is accepted and indexed
+//	anti-test of: TestAnExampleInAFileLeftOutIsRefused
+//	ft:id=verb.build.an_example_in_a_file_that_is_built_is_held
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAnExampleInAFileThatIsBuiltIsHeld(t *testing.T) {
 	for why, tests := range map[string]fstest.MapFS{
 		"no constraint": {"foo_test.go": plain()},
@@ -98,6 +119,15 @@ func TestAnExampleInAFileThatIsBuiltIsHeld(t *testing.T) {
 
 // Anti-test: a file left out beside a built one does not hide it. Order
 // does not matter, since each system may have its own example.
+//
+//	tests: verb.Check
+//	behaviour: a built example is held whether the left out file sorts before or after it
+//	ft:id=verb.build.a_built_example_beats_one_left_out
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestABuiltExampleBeatsOneLeftOut(t *testing.T) {
 	for _, left := range []string{"a_test.go", "z_test.go"} {
 		tests := fstest.MapFS{left: constrained("ignore"),
@@ -110,6 +140,16 @@ func TestABuiltExampleBeatsOneLeftOut(t *testing.T) {
 
 // Anti-test: a file left out beside one that is also left out stays
 // left out, and the first one is the one named.
+//
+//	tests: verb.Check
+//	behaviour: an example found only in two left out files is refused naming the first
+//	anti-test of: TestABuiltExampleBeatsOneLeftOut
+//	ft:id=verb.build.two_examples_left_out_are_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestTwoExamplesLeftOutAreRefused(t *testing.T) {
 	tests := fstest.MapFS{"a_test.go": constrained("ignore"),
 		"b_test.go": constrained("ignore")}
@@ -120,6 +160,16 @@ func TestTwoExamplesLeftOutAreRefused(t *testing.T) {
 }
 
 // Check and ExampleSources say so when a build constraint cannot be read.
+//
+//	tests: verb.Check, verb.ExampleSources
+//	behaviour: an unreadable build constraint is an error rather than a skipped file
+//	ft:id=verb.build.a_bad_constraint_is_said
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-24
 func TestABadConstraintIsSaid(t *testing.T) {
 	tests := fstest.MapFS{"bad_test.go": constrained("&& ||")}
 	if err := verb.Check(tests, declared(t)); err == nil ||
@@ -133,6 +183,16 @@ func TestABadConstraintIsSaid(t *testing.T) {
 
 // Check holds the example here exactly when its file is named for this
 // system. Any other system leaves it out.
+//
+//	tests: verb.Check
+//	behaviour: an example in a file named for a system is held only when that system is this one
+//	ft:id=verb.build.an_example_is_held_only_on_its_system
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-10-24
 func TestAnExampleIsHeldOnlyOnItsSystem(t *testing.T) {
 	rapid.Check(t, checkItsSystem)
 }
@@ -172,6 +232,15 @@ func ExampleFooBar() {
 // The dry-run check is syntactic, as doc/facts.md says. Any call given
 // "--dry-run" satisfies it, even one that runs nothing of the verb's.
 // This holds the limit so it is not read as more.
+//
+//	tests: verb.New, verb.Check
+//	behaviour: a writing verb passes when any call in its example is given --dry-run
+//	ft:id=verb.build.the_dry_run_check_is_only_syntactic
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestTheDryRunCheckIsOnlySyntactic(t *testing.T) {
 	made, err := verb.New("foo-bar", 'f', "foos the bar", "# foo-bar",
 		"ExampleFooBar", writes)
@@ -185,6 +254,16 @@ func TestTheDryRunCheckIsOnlySyntactic(t *testing.T) {
 
 // Anti-test: an example with no "--dry-run" in any call is refused for a
 // verb that writes.
+//
+//	tests: verb.New, verb.Check
+//	behaviour: a writing verb whose example passes no --dry-run is refused
+//	anti-test of: TestTheDryRunCheckIsOnlySyntactic
+//	ft:id=verb.build.a_writing_verb_needs_a_dry_run
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAWritingVerbNeedsADryRun(t *testing.T) {
 	made, err := verb.New("foo-bar", 'f', "foos the bar", "# foo-bar",
 		"ExampleFooBar", writes)

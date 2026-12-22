@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 //ninja:vow dojo Malformed library nodes, direct conversion failures, and precise expansion-step boundaries require adapter-level inputs.
 package yamlfile
 
@@ -17,6 +19,16 @@ import (
 // nodeAt follows keys and indexes to the node a path names, and says
 // whether it got there; where it did not, it gives the deepest node it
 // reached, which is where an error points.
+//
+//	tests: nodeAt
+//	behaviour: a path gives its node, or the deepest node reached and false
+//	ft:id=yamlfile.nodeat.node_at_says_whether_it_found_the_path
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/diagnostic-paths.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-11-07
 func TestNodeAtSaysWhetherItFoundThePath(t *testing.T) {
 	var doc yaml.Node
 	raw := "scene:\n  count: 1\n  stars:\n    - a\n    - b\n"
@@ -43,6 +55,17 @@ func TestNodeAtSaysWhetherItFoundThePath(t *testing.T) {
 	}
 }
 
+// TestSchemaDiagnosticAnchorsAndWrappedErrors
+//
+//	tests: schemaRefusal
+//	behaviour: a refusal is anchored at the nearest node and still wraps its cause
+//	ft:id=yamlfile.nodeat.schema_diagnostic_anchors_and_wrapped_errors
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestSchemaDiagnosticAnchorsAndWrappedErrors(t *testing.T) {
 	var document yaml.Node
 	if err := yaml.Unmarshal([]byte("\n\n\n  key: value"), &document); err != nil {
@@ -68,6 +91,17 @@ func TestSchemaDiagnosticAnchorsAndWrappedErrors(t *testing.T) {
 //go:embed testdata/diagnostic-paths.json
 var diagnosticPaths []byte
 
+// TestSeededDecoderReportsUnconvertibleKeys
+//
+//	tests: typeCheck.decodeStruct, typeCheck.decodeEntries
+//	behaviour: a key that cannot be decoded is returned as an error
+//	ft:id=yamlfile.nodeat.seeded_decoder_reports_unconvertible_keys
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestSeededDecoderReportsUnconvertibleKeys(t *testing.T) {
 	var tree yaml.Node
 	if err := yaml.Unmarshal([]byte("? [a,b]\n: 1"), &tree); err != nil {
@@ -86,6 +120,17 @@ func TestSeededDecoderReportsUnconvertibleKeys(t *testing.T) {
 	}
 }
 
+// TestMergeBudgetStopsAtEveryBoundary
+//
+//	tests: typeCheck.value
+//	behaviour: every budget short of the need reports exhaustion exactly once
+//	ft:id=yamlfile.nodeat.merge_budget_stops_at_every_boundary
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestMergeBudgetStopsAtEveryBoundary(t *testing.T) {
 	var tree yaml.Node
 	if err := yaml.Unmarshal([]byte("explicit: 1\n<<: {other: 2}"), &tree); err != nil {
@@ -103,12 +148,34 @@ func TestMergeBudgetStopsAtEveryBoundary(t *testing.T) {
 	}
 }
 
+// TestNormalizationRefusesNonJSONLeaf
+//
+//	tests: exactValues
+//	behaviour: a decoded value with no JSON form is an error
+//	ft:id=yamlfile.nodeat.normalization_refuses_non_json_leaf
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestNormalizationRefusesNonJSONLeaf(t *testing.T) {
 	if _, err := exactValues(&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str"}, map[int]int{}); err == nil {
 		t.Fatal("non-JSON mapping accepted")
 	}
 }
 
+// TestExhaustedBudgetStopsBeforeConversion
+//
+//	tests: typeCheck.value
+//	behaviour: with no budget left, only exhaustion is reported, not the bad conversion
+//	ft:id=yamlfile.nodeat.exhausted_budget_stops_before_conversion
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestExhaustedBudgetStopsBeforeConversion(t *testing.T) {
 	checker := typeCheck{normalize: true, budget: exhausted}
 	node := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!float", Value: "1.9"}
@@ -118,6 +185,17 @@ func TestExhaustedBudgetStopsBeforeConversion(t *testing.T) {
 	}
 }
 
+// TestExhaustedBudgetStopsBeforeMappingKey
+//
+//	tests: typeCheck.mapping
+//	behaviour: with no budget left, no mapping key is read or kept
+//	ft:id=yamlfile.nodeat.exhausted_budget_stops_before_mapping_key
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestExhaustedBudgetStopsBeforeMappingKey(t *testing.T) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal([]byte("bad: text"), &doc); err != nil {
@@ -131,6 +209,17 @@ func TestExhaustedBudgetStopsBeforeMappingKey(t *testing.T) {
 	}
 }
 
+// TestMergeSizeCountsSyntaxAndLooksOnlyAtMapKeys
+//
+//	tests: mergeSize
+//	behaviour: every syntax node is counted and a merge is seen only in key position
+//	ft:id=yamlfile.nodeat.merge_size_counts_syntax_and_looks_only_at_map_keys
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestMergeSizeCountsSyntaxAndLooksOnlyAtMapKeys(t *testing.T) {
 	for _, example := range []struct {
 		doc    string
@@ -152,6 +241,17 @@ func TestMergeSizeCountsSyntaxAndLooksOnlyAtMapKeys(t *testing.T) {
 	}
 }
 
+// TestExhaustedBudgetSkipsInvalidMergeSource
+//
+//	tests: typeCheck.merge
+//	behaviour: with no budget left, an invalid merge source adds no second error
+//	ft:id=yamlfile.nodeat.exhausted_budget_skips_invalid_merge_source
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestExhaustedBudgetSkipsInvalidMergeSource(t *testing.T) {
 	var tree yaml.Node
 	if err := yaml.Unmarshal([]byte("not a mapping"), &tree); err != nil {
@@ -165,6 +265,16 @@ func TestExhaustedBudgetSkipsInvalidMergeSource(t *testing.T) {
 	}
 }
 
+// TestOnlyOverlappingKeySpellingsReceiveAliases
+//
+//	tests: distinguishKeys
+//	behaviour: only the second of two keys with one spelling becomes an alias
+//	ft:id=yamlfile.nodeat.only_overlapping_key_spellings_receive_aliases
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestOnlyOverlappingKeySpellingsReceiveAliases(t *testing.T) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal([]byte("'1': first\n1: second\nother: third"), &doc); err != nil {
@@ -191,6 +301,16 @@ type fieldKeyProbe struct {
 // Record the result so the complete text-key path remains observable in the allocation check.
 func (probe *fieldKeyProbe) read() { probe.text, probe.err = stringKey(&probe.key) }
 
+// TestPlainFieldKeyReusesItsText
+//
+//	tests: stringKey
+//	behaviour: a plain string key is returned without allocating
+//	ft:id=yamlfile.nodeat.plain_field_key_reuses_its_text
+//	ft:role=hot-path
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestPlainFieldKeyReusesItsText(t *testing.T) {
 	var probe fieldKeyProbe
 	probe.key = yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "service"}

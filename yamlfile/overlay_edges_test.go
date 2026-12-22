@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package yamlfile_test
 
 import (
@@ -10,6 +12,16 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// TestGenericMappingWideningAndInitialization
+//
+//	tests: yamlfile.Read
+//	behaviour: string maps widen for other key types, and nil maps are made
+//	ft:id=yamlfile.overlay_edges.generic_mapping_widening_and_initialization
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestGenericMappingWideningAndInitialization(t *testing.T) {
 	example := fixture[valueExamples](t, "values.json")
 	cfg := map[string]any{"env": map[string]any{"keep": "original"}, "empty": map[string]any(nil)}
@@ -29,6 +41,16 @@ func TestGenericMappingWideningAndInitialization(t *testing.T) {
 
 type recursiveDefault *recursiveDefault
 
+// TestMappingSeedTerminatesOnRecursivePointerType
+//
+//	tests: yamlfile.Read
+//	behaviour: a self referring pointer type in an interface is replaced without looping
+//	ft:id=yamlfile.overlay_edges.mapping_seed_terminates_on_recursive_pointer_type
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestMappingSeedTerminatesOnRecursivePointerType(t *testing.T) {
 	var ptr recursiveDefault
 	var settings any = ptr
@@ -54,6 +76,17 @@ type nestedObserver struct {
 	Observer rejectingReader `yaml:",inline"`
 }
 
+// TestSeededInlineAndExplicitFields
+//
+//	tests: yamlfile.Read
+//	behaviour: inline structs, maps and readers are honoured when defaults are overlaid
+//	ft:id=yamlfile.overlay_edges.seeded_inline_and_explicit_fields
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestSeededInlineAndExplicitFields(t *testing.T) {
 	example := fixture[valueExamples](t, "values.json")
 	type cfg struct {
@@ -82,6 +115,17 @@ func TestSeededInlineAndExplicitFields(t *testing.T) {
 	}
 }
 
+// TestSeededFailuresKeepOriginal
+//
+//	tests: yamlfile.Read
+//	behaviour: a failed update inside an interface value leaves the original value
+//	ft:id=yamlfile.overlay_edges.seeded_failures_keep_original
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestSeededFailuresKeepOriginal(t *testing.T) {
 	example := fixture[valueExamples](t, "values.json")
 	type fields struct {
@@ -103,6 +147,17 @@ func TestSeededFailuresKeepOriginal(t *testing.T) {
 	}
 }
 
+// TestTypedMergeDiagnostics
+//
+//	tests: yamlfile.Read
+//	behaviour: bad merge documents are refused with a message naming the fault
+//	ft:id=yamlfile.overlay_edges.typed_merge_diagnostics
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestTypedMergeDiagnostics(t *testing.T) {
 	example := fixture[valueExamples](t, "values.json")
 	type fields struct {
@@ -144,6 +199,17 @@ func TestTypedMergeDiagnostics(t *testing.T) {
 	}
 }
 
+// TestNumericSchemaLeaves
+//
+//	tests: yamlfile.NewSchema, Schema.Read
+//	behaviour: a timestamp validates as a string and a NaN is refused
+//	ft:id=yamlfile.overlay_edges.numeric_schema_leaves
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestNumericSchemaLeaves(t *testing.T) {
 	schema, err := yamlfile.NewSchema("config.json", []byte(`{"type":"array","items":{"type":"string"}}`))
 	if err != nil {
@@ -158,6 +224,17 @@ func TestNumericSchemaLeaves(t *testing.T) {
 
 }
 
+// TestSeededArrayErrorPropagation
+//
+//	tests: yamlfile.Read
+//	behaviour: errors inside seeded array elements are returned and the elements stay
+//	ft:id=yamlfile.overlay_edges.seeded_array_error_propagation
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestSeededArrayErrorPropagation(t *testing.T) {
 	example := fixture[valueExamples](t, "values.json")
 	bad := [singleton]map[string]int{{"keep": example.OriginalCount}}
@@ -170,6 +247,17 @@ func TestSeededArrayErrorPropagation(t *testing.T) {
 	}
 }
 
+// TestSeededArrayLengthMustMatch
+//
+//	tests: yamlfile.Read
+//	behaviour: a sequence of the wrong length for an array is refused
+//	ft:id=yamlfile.overlay_edges.seeded_array_length_must_match
+//	ft:role=correctness
+//	ft:inputs=fixture:testdata/values.json;inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestSeededArrayLengthMustMatch(t *testing.T) {
 	example := fixture[valueExamples](t, "values.json")
 	rows := [singleton]map[string]int{{"keep": example.OriginalCount}}

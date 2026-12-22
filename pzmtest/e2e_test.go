@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzmtest_test
 
 import (
@@ -17,6 +19,16 @@ import (
 const handlerFailure = 1 // Defined status returned by Puzzlemouth for a handler error.
 const success = 0        // Defined process exit status for success.
 
+// TestE2EBuiltCLI
+//
+//	tests: pzmtest.BuildE2E
+//	behaviour: the built tool's help, output, error text and exit status come back
+//	ft:id=pzmtest.e2e.e2_e_built_cli
+//	ft:role=correctness
+//	ft:inputs=temp-files;env;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestE2EBuiltCLI(t *testing.T) {
 	dir := t.TempDir()
 	root, err := filepath.Abs("..")
@@ -48,6 +60,17 @@ func main(){
 	}
 }
 
+// TestBuildE2ERequiresAnEndToEndName
+//
+//	tests: pzmtest.BuildE2E
+//	behaviour: a test whose name does not start with TestE2E is stopped
+//	ft:id=pzmtest.e2e.build_e2_e_requires_an_end_to_end_name
+//	ft:role=correctness
+//	ft:inputs=env;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestBuildE2ERequiresAnEndToEndName(t *testing.T) {
 	if os.Getenv("PZM_E2E_NAME_PROBE") == "1" {
 		pzmtest.BuildE2E(t, t.TempDir(), ".")
@@ -61,6 +84,17 @@ func TestBuildE2ERequiresAnEndToEndName(t *testing.T) {
 	}
 }
 
+// TestE2ERejectsInvalidInputsAndCancellation
+//
+//	tests: pzmtest.BuildE2E
+//	behaviour: a bad package or a run past its deadline fails the test with the reason
+//	anti-test of: TestE2EBuiltCLI
+//	ft:id=pzmtest.e2e.e2_e_rejects_invalid_inputs_and_cancellation
+//	ft:role=correctness
+//	ft:inputs=temp-files;env;child-process
+//	ft:constraints=wall-clock
+//	ft:objective=none
+//	added: 2026-12-05
 func TestE2ERejectsInvalidInputsAndCancellation(t *testing.T) {
 	const key = "PZM_E2E_ERROR_PROBE"
 	if mode := os.Getenv(key); mode != "" {

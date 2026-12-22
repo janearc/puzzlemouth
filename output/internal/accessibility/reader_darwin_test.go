@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package accessibility_test
 
 import (
@@ -16,6 +18,16 @@ import (
 
 // TestVoiceOverProcessName exercises the current-user sysctl query with an
 // actual process, including a differently named executable with the same prefix.
+//
+//	tests: accessibility.Active
+//	behaviour: only a process named exactly VoiceOver turns Active on
+//	ft:id=accessibility.reader_darwin.voice_over_process_name
+//	ft:role=correctness
+//	ft:inputs=env;temp-files;child-process
+//	ft:constraints=deterministic;build-tags:darwin
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestVoiceOverProcessName(t *testing.T) {
 	const child = "PZM_ACCESSIBILITY_NAME_PROBE"
 	if os.Getenv(child) != "" {

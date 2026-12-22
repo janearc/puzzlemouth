@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 //go:build darwin || linux || freebsd || netbsd || openbsd || dragonfly
 
 package output_test
@@ -51,6 +53,18 @@ func (term terminal) render(t *testing.T, mode output.Mode, width uint16, label,
 	}
 	return strings.TrimSuffix(line, string(recordSeparator))
 }
+
+// TestTerminalSelectsWidthAndColor
+//
+//	tests: output.New, Writer.Record
+//	behaviour: a terminal wraps to its width and bolds the label unless NO_COLOR is set
+//	ft:id=output.terminal.terminal_selects_width_and_color
+//	ft:role=correctness
+//	ft:inputs=env
+//	ft:constraints=deterministic;build-tags:darwin,linux,freebsd,netbsd,openbsd,dragonfly
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestTerminalSelectsWidthAndColor(t *testing.T) {
 	term := openTerminal(t)
 	t.Setenv("NO_COLOR", "")
@@ -64,6 +78,18 @@ func TestTerminalSelectsWidthAndColor(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// TestTerminalFallbackWidth
+//
+//	tests: output.New, Writer.Record
+//	behaviour: a terminal reporting no width wraps at 80 columns
+//	ft:id=output.terminal.terminal_fallback_width
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic;build-tags:darwin,linux,freebsd,netbsd,openbsd,dragonfly
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestTerminalFallbackWidth(t *testing.T) {
 	term := openTerminal(t)
 	const noWidth = 0   // Defined terminal width reported when the PTY has no size.
@@ -79,6 +105,18 @@ func TestTerminalFallbackWidth(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// TestTerminalPreferences
+//
+//	tests: output.New, Writer.Record, accessibility.Active
+//	behaviour: agent variables or a dumb TERM collapse spacing that a person keeps
+//	ft:id=output.terminal.terminal_preferences
+//	ft:role=correctness
+//	ft:inputs=env
+//	ft:constraints=deterministic;build-tags:darwin,linux,freebsd,netbsd,openbsd,dragonfly
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestTerminalPreferences(t *testing.T) {
 	term := openTerminal(t)
 	for _, key := range []string{"TERM", "PZM_ASSISTIVE_OUTPUT", "AI_AGENT", "CLAUDECODE", "NO_COLOR"} {

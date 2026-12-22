@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -48,6 +50,15 @@ func run(tool *pzm.Tool, args ...string) (int, string, string) {
 }
 
 // A verb runs by its name, with the arguments after it.
+//
+//	tests: Tool.Verb, Tool.Run, Call.Args
+//	behaviour: a verb named on the command line runs with the words after it
+//	ft:id=pzm.tool.a_verb_runs_by_name
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestAVerbRunsByName(t *testing.T) {
 	tool, seen := built()
 	code, out, _ := run(tool, "foo-bar", "x", "y")
@@ -57,6 +68,15 @@ func TestAVerbRunsByName(t *testing.T) {
 }
 
 // A verb answers to its long flag and its short one as to its name.
+//
+//	tests: Tool.Run
+//	behaviour: a verb runs when asked for by its long or short flag
+//	ft:id=pzm.tool.a_verb_answers_to_its_flags
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestAVerbAnswersToItsFlags(t *testing.T) {
 	for _, asked := range []string{"--foo-bar", "-f"} {
 		tool, _ := built()
@@ -69,6 +89,15 @@ func TestAVerbAnswersToItsFlags(t *testing.T) {
 
 // A verb that fails says why, under the tool's and the verb's name, and
 // the tool exits 1.
+//
+//	tests: Tool.Run
+//	behaviour: a verb's error is printed under tool and verb names with exit 1
+//	ft:id=pzm.tool.a_failing_verb_says_why
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestAFailingVerbSaysWhy(t *testing.T) {
 	tool, _ := built()
 	code, _, errs := run(tool, "baz")
@@ -79,6 +108,16 @@ func TestAFailingVerbSaysWhy(t *testing.T) {
 
 // A tool asked for what it does not have says so and exits 2, and runs
 // nothing.
+//
+//	tests: Tool.Run
+//	behaviour: unknown verbs and two verb flags exit 2 and run nothing
+//	anti-test of: TestAVerbRunsByName
+//	ft:id=pzm.tool.what_is_not_there_exits_two
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestWhatIsNotThereExitsTwo(t *testing.T) {
 	for _, asked := range [][]string{{"nope"}, {"--nope"},
 		{"--foo-bar", "--baz"}} {
@@ -92,6 +131,16 @@ func TestWhatIsNotThereExitsTwo(t *testing.T) {
 
 // A tool whose verbs are declared wrong never runs: it says what is wrong
 // and exits 2, and Check, for its tests, says the same.
+//
+//	tests: Tool.Verb, Tool.Check
+//	behaviour: a bad verb name stops all dispatch and Check reports it
+//	ft:id=pzm.tool.a_bad_declaration_never_runs
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-14
 func TestABadDeclarationNeverRuns(t *testing.T) {
 	tool, seen := built()
 	tool.Verb("Bad Name", 'q', "h", "p", "ExampleBad", readsOnly, seen.fooBar)
@@ -107,6 +156,16 @@ func TestABadDeclarationNeverRuns(t *testing.T) {
 // Examples holds a tool's verbs to examples that are there and print what
 // they claim, so the docs cannot drift. Nothing in pzm
 // called verb.Check.
+//
+//	tests: Tool.Examples
+//	behaviour: Examples accepts a verb with its example and refuses one without
+//	ft:id=pzm.tool.examples_are_held
+//	ft:role=regression
+//	ft:inputs=fixture:pzm test sources
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-10-15
 func TestExamplesAreHeld(t *testing.T) {
 	nothing := doNothing
 	held := pzm.New("demo", "a tool for testing pzm", "", "", "", "")
@@ -124,6 +183,16 @@ func TestExamplesAreHeld(t *testing.T) {
 
 // A verb declared with nothing to do is refused like any other part left
 // out, so the tool never calls through nil. It was found by probing.
+//
+//	tests: Tool.Verb, Tool.Check
+//	behaviour: a verb with a nil handler is refused when declared
+//	ft:id=pzm.tool.a_verb_with_nothing_to_do_is_refused
+//	ft:role=regression
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-15
 func TestAVerbWithNothingToDoIsRefused(t *testing.T) {
 	tool, seen := built()
 	tool.Verb("idle", 'i', "does nothing", "# idle", "ExampleIdle", readsOnly, nil)
@@ -138,6 +207,16 @@ func TestAVerbWithNothingToDoIsRefused(t *testing.T) {
 
 // -h is pzm's, for help. A verb given it is refused when declared, not
 // left for cobra to panic over. Found by probing, 2026-10-15.
+//
+//	tests: Tool.Verb, Tool.Run
+//	behaviour: a verb that takes -h is refused at dispatch
+//	ft:id=pzm.tool.short_h_is_pzms
+//	ft:role=regression
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-15
 func TestShortHIsPzms(t *testing.T) {
 	tool, _ := built()
 	tool.Verb("hello", 'h', "says hello", "# hello", "ExampleHello", readsOnly,
@@ -150,6 +229,16 @@ func TestShortHIsPzms(t *testing.T) {
 
 // Two verbs may not share a name or a short flag, and any number may go
 // without a short flag.
+//
+//	tests: Tool.Verb, Tool.Check
+//	behaviour: shared names or short flags are refused, missing short flags are not
+//	ft:id=pzm.tool.two_verbs_cannot_be_one
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-10-14
 func TestTwoVerbsCannotBeOne(t *testing.T) {
 	nothing := doNothing
 	for _, second := range []struct {
@@ -172,6 +261,15 @@ func TestTwoVerbsCannotBeOne(t *testing.T) {
 }
 
 // --help, or nothing at all, lists every verb with its line of help.
+//
+//	tests: Tool.Run
+//	behaviour: tool help names every verb and its line of help
+//	ft:id=pzm.tool.help_lists_every_verb
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-14
 func TestHelpListsEveryVerb(t *testing.T) {
 	for _, asked := range [][]string{{"--help"}, {}} {
 		tool, _ := built()
@@ -189,6 +287,17 @@ func TestHelpListsEveryVerb(t *testing.T) {
 // reach through it to the parser underneath.
 var toolchainEnvironment = os.Environ()
 
+// TestNothingExportedNamesTheParserUnderneath
+//
+//	tests: packages.Load
+//	behaviour: no exported type, method or field mentions cobra or pflag
+//	ft:id=pzm.tool.nothing_exported_names_the_parser_underneath
+//	ft:role=correctness
+//	ft:inputs=fixture:pzm sources;child-process;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=census
+//	added: 2026-10-14
 func TestNothingExportedNamesTheParserUnderneath(t *testing.T) {
 	pkgs, err := packages.Load(&packages.Config{Env: toolchainEnvironment, Mode: packages.NeedTypes | packages.NeedName}, ".")
 	if err != nil || len(pkgs) != one {
@@ -254,6 +363,16 @@ func (inspect exportedType) qualify(pkg *types.Package) string {
 
 // Failure attribution is per invocation. A parse error on the same declared
 // command must keep its refusal status even after the handler previously ran.
+//
+//	tests: Tool.RunWith
+//	behaviour: a parse error after a handler failure still exits 2
+//	ft:id=pzm.tool.handler_failure_does_not_change_the_next_refusal
+//	ft:role=regression
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestHandlerFailureDoesNotChangeTheNextRefusal(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	tool.Declare(pzm.NewCommand("read", "read", "# read", "Example_read", readsOnly, failVerb))

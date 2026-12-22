@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -103,6 +105,16 @@ func runWho(tool *pzm.Tool) (int, string, string) {
 
 // Anti-test: a signature beside the binary that does not check is said,
 // and --who exits 1 rather than say who built it.
+//
+//	tests: Tool.Run
+//	behaviour: an unreadable signature makes --who exit 1 without naming a builder
+//	ft:id=pzm.who.a_bad_signature_is_said
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-14
 func TestABadSignatureIsSaid(t *testing.T) {
 	tool := onSigner(t)
 	signatureBeside(t, "not a signature")
@@ -115,6 +127,15 @@ func TestABadSignatureIsSaid(t *testing.T) {
 
 // With no signature beside the binary, --who says it is unsigned. It
 // still says who built it.
+//
+//	tests: Tool.Run
+//	behaviour: --who reports a binary with no signature as not signed
+//	ft:id=pzm.who.a_binary_with_no_signature_is_said_unsigned
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestABinaryWithNoSignatureIsSaidUnsigned(t *testing.T) {
 	tool := onSigner(t)
 	running(t)
@@ -127,6 +148,15 @@ func TestABinaryWithNoSignatureIsSaidUnsigned(t *testing.T) {
 
 // The signature read is the one beside the running binary, whatever is
 // beside any other.
+//
+//	tests: Invocation.WithExecutable, Tool.Invoke
+//	behaviour: --who checks the signature beside the executable it was given
+//	ft:id=pzm.who.the_signature_read_is_beside_the_running_binary
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestTheSignatureReadIsBesideTheRunningBinary(t *testing.T) {
 	tool := onSigner(t)
 	dir := t.TempDir()
@@ -199,6 +229,15 @@ func written(t *testing.T, out *os.File) string {
 }
 
 // At two terminals, a bare call runs the verb Bare named.
+//
+//	tests: Tool.Bare, Invocation.WithTerminal, Tool.Invoke
+//	behaviour: a bare call marked as at a terminal runs the bare verb
+//	ft:id=pzm.who.a_bare_call_at_two_terminals_runs_the_verb
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestABareCallAtTwoTerminalsRunsTheVerb(t *testing.T) {
 	tool, ran := barish(t)
 	in, out := null(t)
@@ -213,6 +252,16 @@ func TestABareCallAtTwoTerminalsRunsTheVerb(t *testing.T) {
 
 // Anti-test: a bare call where there is no terminal prints the help and
 // runs nothing.
+//
+//	tests: Tool.Bare, Tool.RunWith
+//	behaviour: a bare call with no terminal prints help and runs nothing
+//	anti-test of: TestABareCallAtTwoTerminalsRunsTheVerb
+//	ft:id=pzm.who.a_bare_call_where_there_is_no_terminal_runs_nothing
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestABareCallWhereThereIsNoTerminalRunsNothing(t *testing.T) {
 	tool, ran := barish(t)
 	in, out := null(t)
@@ -226,6 +275,15 @@ func TestABareCallWhereThereIsNoTerminalRunsNothing(t *testing.T) {
 }
 
 // With words after the tool, the verb they name runs, bare or not.
+//
+//	tests: Tool.Bare, Tool.RunWith
+//	behaviour: a named verb runs on a tool that also has a bare verb
+//	ft:id=pzm.who.words_after_the_tool_run_the_verb_they_name
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestWordsAfterTheToolRunTheVerbTheyName(t *testing.T) {
 	tool, ran := barish(t)
 	in, out := null(t)
@@ -238,6 +296,16 @@ func TestWordsAfterTheToolRunTheVerbTheyName(t *testing.T) {
 }
 
 // Anti-test: a tool that named no bare verb runs nothing bare.
+//
+//	tests: Tool.RunWith
+//	behaviour: a bare call to a tool with no bare verb runs nothing
+//	ft:id=pzm.who.a_tool_with_no_bare_verb_runs_nothing_bare
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestAToolWithNoBareVerbRunsNothingBare(t *testing.T) {
 	tool := on(t)
 	ran := new(bool)
@@ -253,6 +321,16 @@ func TestAToolWithNoBareVerbRunsNothingBare(t *testing.T) {
 }
 
 // Anti-test: a tool that refuses itself runs nothing.
+//
+//	tests: Tool.Bare, Tool.RunWith
+//	behaviour: a refused bare declaration exits 2 and runs nothing
+//	ft:id=pzm.who.a_tool_that_refuses_itself_runs_nothing
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestAToolThatRefusesItselfRunsNothing(t *testing.T) {
 	tool, ran := barish(t)
 	tool.Bare("nowhere")
@@ -268,6 +346,15 @@ func TestAToolThatRefusesItselfRunsNothing(t *testing.T) {
 }
 
 // Run writes the declared build stamp even when the build supplies no commit time.
+//
+//	tests: NewBuildInfo, Tool.Run
+//	behaviour: --age says so when the stamp has a commit and no commit time
+//	ft:id=pzm.who.age_is_answered
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestAgeIsAnswered(t *testing.T) {
 	configIn(t)
 	tool := pzm.NewTool("demo", "demo", pzm.NewBuildInfo("abc1234", "", "", ""))
@@ -280,6 +367,16 @@ func TestAgeIsAnswered(t *testing.T) {
 
 // Anti-test: an input that is a file and no terminal means nothing runs
 // bare.
+//
+//	tests: Tool.Bare, Tool.RunWith
+//	behaviour: RunWith with a null device as input does not run the bare verb
+//	ft:id=pzm.who.an_input_that_is_no_terminal_runs_nothing_bare
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestAnInputThatIsNoTerminalRunsNothingBare(t *testing.T) {
 	tool, ran := barish(t)
 	in, out := null(t)
@@ -292,6 +389,16 @@ func TestAnInputThatIsNoTerminalRunsNothingBare(t *testing.T) {
 }
 
 // Anti-test: an input that is no file means nothing runs bare.
+//
+//	tests: Tool.Bare, Tool.RunWith
+//	behaviour: RunWith with a buffer as input does not run the bare verb
+//	ft:id=pzm.who.an_input_that_is_no_file_runs_nothing_bare
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestAnInputThatIsNoFileRunsNothingBare(t *testing.T) {
 	tool, ran := barish(t)
 	in, out := null(t)
@@ -357,6 +464,15 @@ func signedBy(t *testing.T) string {
 
 // A configured signer is vouched for: --who says the signature was
 // checked and names the signer.
+//
+//	tests: Tool.Run
+//	behaviour: --who names the configured signer of a good signature
+//	ft:id=pzm.who.a_configured_signer_is_vouched_for
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-27
 func TestAConfiguredSignerIsVouchedFor(t *testing.T) {
 	tool, _ := withConfig(t, "signer ada :: "+signedBy(t)+"\n")
 	code, out, errs := runWho(tool)
@@ -370,6 +486,16 @@ func TestAConfiguredSignerIsVouchedFor(t *testing.T) {
 // Anti-test: with no config at all, no signer is set. --who says so
 // plainly, reports the signature unchecked even with a good signature
 // beside it.
+//
+//	tests: Tool.Run
+//	behaviour: with no config a signature is unchecked and no signer is claimed
+//	ft:id=pzm.who.with_no_config_no_signer_is_set_and_nothing_is_claimed
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-27
 func TestWithNoConfigNoSignerIsSetAndNothingIsClaimed(t *testing.T) {
 	path := configIn(t)
 	signedBy(t)
@@ -385,6 +511,16 @@ func TestWithNoConfigNoSignerIsSetAndNothingIsClaimed(t *testing.T) {
 
 // Anti-test: a config with other settings and no signer is the same as
 // none. A signature beside the binary is not read.
+//
+//	tests: Tool.Run
+//	behaviour: a config without a signer leaves the signature unread
+//	ft:id=pzm.who.a_config_with_no_signer_line_sets_no_signer
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-27
 func TestAConfigWithNoSignerLineSetsNoSigner(t *testing.T) {
 	tool, _ := withConfig(t, "# nothing here\nhelp-width 60\n")
 	signatureBeside(t, "not a signature")
@@ -397,6 +533,16 @@ func TestAConfigWithNoSignerLineSetsNoSigner(t *testing.T) {
 // Anti-test: a stranger's key is not vouched for, as before. The
 // signature stays an error that names the unknown key, with a signer
 // configured.
+//
+//	tests: Tool.Run
+//	behaviour: a signature from an unconfigured key makes --who exit 1
+//	anti-test of: TestAConfiguredSignerIsVouchedFor
+//	ft:id=pzm.who.a_strangers_key_is_still_refused_with_a_signer_set
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-27
 func TestAStrangersKeyIsStillRefusedWithASignerSet(t *testing.T) {
 	signedBy(t)
 	_, other := newKey(t)
@@ -410,6 +556,16 @@ func TestAStrangersKeyIsStillRefusedWithASignerSet(t *testing.T) {
 
 // Anti-test: a signature that does not check is still said, with a
 // signer configured.
+//
+//	tests: Tool.Run
+//	behaviour: an unreadable signature is an error when a signer is configured
+//	ft:id=pzm.who.a_bad_signature_is_still_said_with_a_signer_set
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-27
 func TestABadSignatureIsStillSaidWithASignerSet(t *testing.T) {
 	_, public := newKey(t)
 	tool, _ := withConfig(t, "signer ada :: "+public+"\n")
@@ -422,6 +578,16 @@ func TestABadSignatureIsStillSaidWithASignerSet(t *testing.T) {
 
 // Anti-test: with a signer set and no signature beside the binary, the
 // binary is not signed, and no line says a signer is missing.
+//
+//	tests: Tool.Run
+//	behaviour: with a signer and no signature --who says only that it is unsigned
+//	ft:id=pzm.who.a_signer_set_and_no_signature_is_unsigned
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-27
 func TestASignerSetAndNoSignatureIsUnsigned(t *testing.T) {
 	_, public := newKey(t)
 	tool, _ := withConfig(t, "signer ada :: "+public+"\n")
@@ -439,6 +605,16 @@ type refusedByConfig struct{ why, body, names string }
 
 // Anti-test: a config that cannot be read is refused whole, and the
 // refusal names the file, the line and the key.
+//
+//	tests: Tool.Run
+//	behaviour: a bad config line is refused with its path, line and key
+//	ft:id=pzm.who.a_malformed_config_is_refused_with_the_line_named
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-27
 func TestAMalformedConfigIsRefusedWithTheLineNamed(t *testing.T) {
 	_, public := newKey(t)
 	cases := []refusedByConfig{
@@ -467,6 +643,16 @@ func TestAMalformedConfigIsRefusedWithTheLineNamed(t *testing.T) {
 
 // Anti-test: every refusal in a config is reported together, and the
 // path is named for each.
+//
+//	tests: Tool.Check
+//	behaviour: Check reports every duplicate signer in one error
+//	ft:id=pzm.who.every_refusal_in_a_config_is_reported_together
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestEveryRefusalInAConfigIsReportedTogether(t *testing.T) {
 	_, public := newKey(t)
 	body := "signer ada :: " + public + "\nsigner ada :: " + public +
@@ -480,6 +666,15 @@ func TestEveryRefusalInAConfigIsReportedTogether(t *testing.T) {
 }
 
 // With no home, --who reports the missing configuration and the precise system error.
+//
+//	tests: Tool.Run
+//	behaviour: with HOME empty or unset --who reports the lookup error
+//	ft:id=pzm.who.no_home_is_no_config
+//	ft:role=correctness
+//	ft:inputs=env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-11-07
 func TestNoHomeIsNoConfig(t *testing.T) {
 	for _, unset := range []bool{false, true} {
 		t.Setenv("HOME", "")
@@ -506,6 +701,16 @@ func TestNoHomeIsNoConfig(t *testing.T) {
 // Anti-test: a config that is there and cannot be read is refused, and
 // the refusal says why. Only a file that is not there, or no home to
 // hold one, means no config.
+//
+//	tests: Tool.Run
+//	behaviour: a config path that cannot be read as a file exits 2
+//	ft:id=pzm.who.a_config_that_cannot_be_read_is_refused
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-11-07
 func TestAConfigThatCannotBeReadIsRefused(t *testing.T) {
 	path := configIn(t)
 	if err := os.MkdirAll(path, ownerDirectory); err != nil {
@@ -519,6 +724,15 @@ func TestAConfigThatCannotBeReadIsRefused(t *testing.T) {
 
 // The config is read once: a second ask reads nothing again, so a file
 // changed between the two is not read.
+//
+//	tests: Tool.Run
+//	behaviour: a tool reuses its loaded config after the file changes
+//	ft:id=pzm.who.the_config_is_read_once
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-27
 func TestTheConfigIsReadOnce(t *testing.T) {
 	tool, path := withConfig(t, "")
 	for range bothReads {
@@ -571,6 +785,16 @@ func declaredWith(t *testing.T, body string, verbHelp,
 // With nothing configured, help is held to the default: 70 is kept and
 // 71 is refused, for a verb, for a flag of its own and for a flag of
 // the tool.
+//
+//	tests: Tool.Check, Tool.Verb, Tool.Flags
+//	behaviour: without a width, help over 70 characters is refused
+//	ft:id=pzm.who.with_no_width_configured_help_is_held_to_the_default
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-10-27
 func TestWithNoWidthConfiguredHelpIsHeldToTheDefault(t *testing.T) {
 	if err := declaredWith(t, "", widest, widest).Check(); err != nil {
 		t.Errorf("help of exactly the default: %v", err)
@@ -589,6 +813,16 @@ func TestWithNoWidthConfiguredHelpIsHeldToTheDefault(t *testing.T) {
 
 // A help-width line sets the width: wider keeps what the default would
 // refuse, and narrower refuses what the default would keep.
+//
+//	tests: Tool.Check
+//	behaviour: a help-width line raises or lowers the limit Check applies
+//	ft:id=pzm.who.a_help_width_line_sets_the_width
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-10-27
 func TestAHelpWidthLineSetsTheWidth(t *testing.T) {
 	wide := "help-width 100\n"
 	if err := declaredWith(t, wide, hundred, hundred).Check(); err != nil {
@@ -610,6 +844,16 @@ func TestAHelpWidthLineSetsTheWidth(t *testing.T) {
 
 // Anti-test: a width that is not a positive whole number is refused with
 // the line named, and so is one set twice.
+//
+//	tests: Tool.Check
+//	behaviour: a bad or repeated help-width is refused with its line
+//	ft:id=pzm.who.a_width_that_is_not_a_positive_whole_number_is_refused
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-27
 func TestAWidthThatIsNotAPositiveWholeNumberIsRefused(t *testing.T) {
 	for _, each := range []refusedByConfig{
 		{"zero", "help-width 0", ":1: help-width: "},
@@ -629,6 +873,16 @@ func TestAWidthThatIsNotAPositiveWholeNumberIsRefused(t *testing.T) {
 }
 
 // A refused width stops the tool: nothing runs, and it exits 2.
+//
+//	tests: Tool.Run
+//	behaviour: a refused config width exits 2 before any verb runs
+//	ft:id=pzm.who.a_refused_width_stops_the_tool
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-27
 func TestARefusedWidthStopsTheTool(t *testing.T) {
 	tool, path := withConfig(t, "help-width 0")
 	var out, errs bytes.Buffer
@@ -645,6 +899,16 @@ const foreign = "author ada\nlint on\nproject x {\n}\nhelp-width 0\n"
 // Anti-test: a tool's config under HOME full of foreign lines changes
 // nothing: --who runs and Check is clean. If pzm read it, the help-width
 // line would be refused.
+//
+//	tests: Tool.Check, Tool.Run
+//	behaviour: the tool's own config under HOME is not read by pzm
+//	ft:id=pzm.who.a_foreign_config_on_disk_changes_nothing
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-27
 func TestAForeignConfigOnDiskChangesNothing(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -669,6 +933,16 @@ func TestAForeignConfigOnDiskChangesNothing(t *testing.T) {
 
 // pzm's own file on the real machine is ~/.config/pzm/config: a signer
 // there is read, and a bad line there is refused with file and line.
+//
+//	tests: Tool.Check
+//	behaviour: an unknown line in pzm's config on disk is refused with its line
+//	ft:id=pzm.who.pzms_own_file_on_disk
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-27
 func TestPzmsOwnFileOnDisk(t *testing.T) {
 	tool, path := withConfig(t, "help-width 90\nauthor x\n")
 	err := tool.Check()
@@ -678,12 +952,31 @@ func TestPzmsOwnFileOnDisk(t *testing.T) {
 }
 
 // With no pzm file there are the defaults.
+//
+//	tests: Tool.Check
+//	behaviour: a tool whose home has no pzm config passes Check
+//	ft:id=pzm.who.with_no_pzm_file_there_are_defaults
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-27
 func TestWithNoPzmFileThereAreDefaults(t *testing.T) {
 	if err := on(t).Check(); err != nil {
 		t.Errorf("check: %v", err)
 	}
 }
 
+// TestConfiguredSignerNeedsAnExecutableToCheck
+//
+//	tests: Tool.Invoke
+//	behaviour: with a signer but no executable path the signature is unchecked
+//	ft:id=pzm.who.configured_signer_needs_an_executable_to_check
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestConfiguredSignerNeedsAnExecutableToCheck(t *testing.T) {
 	_, key := newKey(t)
 	tool, _ := withConfig(t, "signer ada :: "+key+"\n")
@@ -702,6 +995,15 @@ func (file testSidecar) remove() { takeAway(file.t, file.path) }
 
 // A Run resolves the executable only for that invocation. A subsequent
 // RunWith without a path must report that the signature was unchecked.
+//
+//	tests: Tool.Run, Tool.RunWith
+//	behaviour: the path Run finds is not kept for a later RunWith
+//	ft:id=pzm.who.the_edge_hands_the_tool_the_path_it_found
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestTheEdgeHandsTheToolThePathItFound(t *testing.T) {
 	tool := onSigner(t)
 	running(t)

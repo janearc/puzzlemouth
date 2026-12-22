@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package output_test
 
 import (
@@ -12,6 +14,17 @@ import (
 	"github.com/janearc/puzzlemouth/output"
 )
 
+// TestModes
+//
+//	tests: output.New, Writer.List, Writer.Write
+//	behaviour: only agent mode folds a long list and raw writes pass unchanged in every mode
+//	ft:id=output.output.modes
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestModes(t *testing.T) {
 	for _, mode := range []output.Mode{output.Agent, output.Human, output.Assistive} {
 		var out strings.Builder
@@ -37,6 +50,17 @@ func TestModes(t *testing.T) {
 	}
 }
 
+// TestModesOnPipeAndPathFormatting
+//
+//	tests: output.New, Writer.Record, Writer.Path
+//	behaviour: off a terminal the mode decides label repeats, spacing and path shortening
+//	ft:id=output.output.modes_on_pipe_and_path_formatting
+//	ft:role=correctness
+//	ft:inputs=env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestModesOnPipeAndPathFormatting(t *testing.T) {
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -77,6 +101,17 @@ func TestModesOnPipeAndPathFormatting(t *testing.T) {
 	}
 }
 
+// TestOutputRejectsInvalidModeAndBrokenSink
+//
+//	tests: output.New, Writer.List
+//	behaviour: an unknown mode is refused and a sink's write error is returned
+//	ft:id=output.output.output_rejects_invalid_mode_and_broken_sink
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestOutputRejectsInvalidModeAndBrokenSink(t *testing.T) {
 	if _, err := output.New(io.Discard, "typo"); err == nil {
 		t.Fatal("unknown mode accepted")
@@ -91,6 +126,16 @@ type brokenWriter struct{}
 
 func (brokenWriter) Write([]byte) (int, error) { return unwritten, io.ErrClosedPipe }
 
+// TestSummaryCountsBytesAndLeavesPayloadAlone
+//
+//	tests: Writer.Record, Writer.Finish, Writer.Write
+//	behaviour: Finish reports bytes saved once and adds nothing after raw output
+//	ft:id=output.output.summary_counts_bytes_and_leaves_payload_alone
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestSummaryCountsBytesAndLeavesPayloadAlone(t *testing.T) {
 	var out strings.Builder
 	writer, _ := output.New(&out, "agent")
@@ -117,6 +162,16 @@ func TestSummaryCountsBytesAndLeavesPayloadAlone(t *testing.T) {
 	}
 }
 
+// TestAssistiveRecordsRemoveRedrawAndAlertControls
+//
+//	tests: Writer.Record
+//	behaviour: assistive records drop control characters and collapse whitespace
+//	ft:id=output.output.assistive_records_remove_redraw_and_alert_controls
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestAssistiveRecordsRemoveRedrawAndAlertControls(t *testing.T) {
 	var out strings.Builder
 	writer, _ := output.New(&out, "assistive")
@@ -127,6 +182,18 @@ func TestAssistiveRecordsRemoveRedrawAndAlertControls(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// TestReductionReportsExactSavingsForListsAndLocalPaths
+//
+//	tests: Writer.Path, Writer.List, Writer.Finish
+//	behaviour: the savings reported equal the bytes cut from paths and folded lists
+//	ft:id=output.output.reduction_reports_exact_savings_for_lists_and_local_paths
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestReductionReportsExactSavingsForListsAndLocalPaths(t *testing.T) {
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -161,6 +228,16 @@ func TestReductionReportsExactSavingsForListsAndLocalPaths(t *testing.T) {
 	}
 }
 
+// TestRawAndSummaryLinesBreakLabelRepetition
+//
+//	tests: Writer.Record, Writer.Finish, Writer.Write
+//	behaviour: a label is printed again after a summary or raw output
+//	ft:id=output.output.raw_and_summary_lines_break_label_repetition
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestRawAndSummaryLinesBreakLabelRepetition(t *testing.T) {
 	var out strings.Builder
 	writer, err := output.New(&out, "agent")
@@ -189,6 +266,17 @@ func TestRawAndSummaryLinesBreakLabelRepetition(t *testing.T) {
 	}
 }
 
+// TestFailedWritesDoNotReportSavings
+//
+//	tests: Writer.List, Writer.Path, Writer.Finish
+//	behaviour: records that failed to write add no savings to the summary
+//	anti-test of: TestSummaryCountsBytesAndLeavesPayloadAlone
+//	ft:id=output.output.failed_writes_do_not_report_savings
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestFailedWritesDoNotReportSavings(t *testing.T) {
 	writer, err := output.New(brokenWriter{}, "agent")
 	if err != nil {
@@ -209,6 +297,17 @@ func TestFailedWritesDoNotReportSavings(t *testing.T) {
 	}
 }
 
+// TestPipeModeAndSmallReductions
+//
+//	tests: output.New, Writer.Record, Writer.Finish
+//	behaviour: a pipe gets agent output and one saved byte is reported in the singular
+//	ft:id=output.output.pipe_mode_and_small_reductions
+//	ft:role=correctness
+//	ft:inputs=env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestPipeModeAndSmallReductions(t *testing.T) {
 	t.Setenv("PZM_ASSISTIVE_OUTPUT", "")
 	t.Setenv("TERM", "dumb")
@@ -251,6 +350,17 @@ func TestPipeModeAndSmallReductions(t *testing.T) {
 	}
 }
 
+// TestRawWriteResetsLabelOnlyAfterEmission
+//
+//	tests: Writer.Record, Writer.Write
+//	behaviour: an empty raw write keeps the label elided and a real one restores it
+//	ft:id=output.output.raw_write_resets_label_only_after_emission
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestRawWriteResetsLabelOnlyAfterEmission(t *testing.T) {
 	var out strings.Builder
 	writer, err := output.New(&out, "agent")
@@ -273,6 +383,16 @@ func TestRawWriteResetsLabelOnlyAfterEmission(t *testing.T) {
 	}
 }
 
+// TestOutsidePathRetainsAbsoluteName
+//
+//	tests: Writer.Path
+//	behaviour: a path outside the working directory is printed in full
+//	ft:id=output.output.outside_path_retains_absolute_name
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestOutsidePathRetainsAbsoluteName(t *testing.T) {
 	t.Chdir(t.TempDir())
 	name := filepath.Join(t.TempDir(), "item")
@@ -298,6 +418,17 @@ func (sink *rejectSummary) Write(data []byte) (int, error) {
 	return sink.Builder.Write(data)
 }
 
+// TestFoldedListPropagatesSummaryError
+//
+//	tests: Writer.List
+//	behaviour: a failure writing the more line is returned after the items
+//	ft:id=output.output.folded_list_propagates_summary_error
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestFoldedListPropagatesSummaryError(t *testing.T) {
 	dest := new(rejectSummary)
 	writer, err := output.New(dest, "agent")

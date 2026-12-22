@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package config_test
 
 import (
@@ -63,6 +65,16 @@ type goodBlock struct {
 	Set  [][]string `config:"set,2+" help:"a name and its value"`
 }
 
+// TestAGoodSchemaIsMade
+//
+//	tests: config.NewSchema
+//	behaviour: a declaration with scalars, slices, a setter, a tail and a block is accepted
+//	ft:id=config.typed_declare.a_good_schema_is_made
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestAGoodSchemaIsMade(t *testing.T) {
 	buildSchema[goodFile](t)
 }
@@ -83,6 +95,17 @@ type emptyKey struct {
 	Nothing string `config:",1" help:"no key"`
 }
 
+// TestAKeyThatIsNotLowercaseWordsJoinedByHyphensIsRefusedByField
+//
+//	tests: config.NewSchema
+//	behaviour: a key with capitals, an underscore, a leading hyphen or nothing is refused by field
+//	ft:id=config.typed_declare.a_key_that_is_not_lowercase_words_joined_by_hyphens_is_refused_by_field
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestAKeyThatIsNotLowercaseWordsJoinedByHyphensIsRefusedByField(t *testing.T) {
 	refusedByField[shoutedKey](t, "Shout")
 	refusedByField[underscoredKey](t, "Snake")
@@ -105,10 +128,32 @@ type twiceInside struct {
 	Other string `config:"road,1" help:"the same key"`
 }
 
+// TestAKeyUsedTwiceIsRefusedByTheSecondField
+//
+//	tests: config.NewSchema
+//	behaviour: a key declared twice is refused, naming the second field
+//	ft:id=config.typed_declare.a_key_used_twice_is_refused_by_the_second_field
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestAKeyUsedTwiceIsRefusedByTheSecondField(t *testing.T) {
 	refusedByField[keyTwice](t, "Second")
 }
 
+// TestAKeyUsedTwiceInOneBlockIsRefusedByTheSecondField
+//
+//	tests: config.NewSchema
+//	behaviour: a key declared twice in a block is refused, naming the second field
+//	ft:id=config.typed_declare.a_key_used_twice_in_one_block_is_refused_by_the_second_field
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestAKeyUsedTwiceInOneBlockIsRefusedByTheSecondField(t *testing.T) {
 	refusedByField[keyTwiceInABlock](t, "Other")
 }
@@ -125,6 +170,17 @@ type helpTwoLines struct {
 	Long string `config:"long,1" help:"first line\nsecond line"`
 }
 
+// TestMissingOrMultiLineHelpIsRefusedByField
+//
+//	tests: config.NewSchema
+//	behaviour: help that is absent, blank or two lines is refused by field
+//	ft:id=config.typed_declare.missing_or_multi_line_help_is_refused_by_field
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestMissingOrMultiLineHelpIsRefusedByField(t *testing.T) {
 	refusedByField[helpMissing](t, "Bare")
 	refusedByField[helpBlank](t, "Blank")
@@ -151,6 +207,16 @@ type rangeMissing struct {
 	Lone string `config:"lone" help:"no range at all"`
 }
 
+// TestARangeThatCannotBeMetIsRefusedByField
+//
+//	tests: config.NewSchema
+//	behaviour: a word range that is inverted, empty, not numeric, half open or missing is refused
+//	ft:id=config.typed_declare.a_range_that_cannot_be_met_is_refused_by_field
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestARangeThatCannotBeMetIsRefusedByField(t *testing.T) {
 	refusedByField[rangeBackwards](t, "Back")
 	refusedByField[rangeNothing](t, "Empty")
@@ -163,6 +229,17 @@ type tailOnly struct {
 	Command quiet `config:"command,0,tail" help:"nothing but a tail"`
 }
 
+// TestNoWordsWithATailIsAllowed
+//
+//	tests: config.NewSchema
+//	behaviour: a key may take no words when it takes a tail
+//	anti-test of: TestARangeThatCannotBeMetIsRefusedByField
+//	ft:id=config.typed_declare.no_words_with_a_tail_is_allowed
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestNoWordsWithATailIsAllowed(t *testing.T) {
 	buildSchema[tailOnly](t)
 }
@@ -179,6 +256,17 @@ type intTakesBetween struct {
 	Few int `config:"few,1-2" help:"a range for one int"`
 }
 
+// TestARangeAScalarTypeCannotTakeIsRefusedByField
+//
+//	tests: config.NewSchema
+//	behaviour: an int field whose range is not exactly one word is refused
+//	ft:id=config.typed_declare.a_range_a_scalar_type_cannot_take_is_refused_by_field
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestARangeAScalarTypeCannotTakeIsRefusedByField(t *testing.T) {
 	refusedByField[intTakesTwo](t, "Pair")
 	refusedByField[intTakesAtLeast](t, "Some")
@@ -205,6 +293,17 @@ type boolField struct {
 	Yes bool `config:"yes,1" help:"bools are not read"`
 }
 
+// TestAFieldTypeItCannotFillIsRefusedByField
+//
+//	tests: config.NewSchema
+//	behaviour: float, map, pointer, bool and untagged struct slice fields are refused
+//	ft:id=config.typed_declare.a_field_type_it_cannot_fill_is_refused_by_field
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestAFieldTypeItCannotFillIsRefusedByField(t *testing.T) {
 	refusedByField[floatField](t, "Ratio")
 	refusedByField[mapField](t, "Table")
@@ -227,6 +326,17 @@ type innerBlock struct {
 	Deep string `config:"deep,1" help:"deeper than a file goes"`
 }
 
+// TestABlockInABlockIsRefusedByField
+//
+//	tests: config.NewSchema
+//	behaviour: a block declared inside a block is refused at the inner field
+//	ft:id=config.typed_declare.a_block_in_a_block_is_refused_by_field
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestABlockInABlockIsRefusedByField(t *testing.T) {
 	refusedByField[blockInBlock](t, "Inner")
 }
@@ -235,6 +345,17 @@ type tailOnAString struct {
 	Say string `config:"say,1,tail" help:"a string has nowhere to put a tail"`
 }
 
+// TestATailOnATypeThatIsNotALineSetterIsRefusedByField
+//
+//	tests: config.NewSchema
+//	behaviour: a tail on a string field is refused
+//	ft:id=config.typed_declare.a_tail_on_a_type_that_is_not_a_line_setter_is_refused_by_field
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestATailOnATypeThatIsNotALineSetterIsRefusedByField(t *testing.T) {
 	refusedByField[tailOnAString](t, "Say")
 }
@@ -261,6 +382,17 @@ type twoOpenings struct {
 	Road   string `config:"road,1" help:"where it is kept"`
 }
 
+// TestAnOpeningThatCannotWorkIsRefusedByField
+//
+//	tests: config.NewSchema
+//	behaviour: a block with no opening or two, and an opening outside a block, are refused
+//	ft:id=config.typed_declare.an_opening_that_cannot_work_is_refused_by_field
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestAnOpeningThatCannotWorkIsRefusedByField(t *testing.T) {
 	refusedByField[openingWordsLost](t, "Project")
 	refusedByField[openingOutsideABlock](t, "Name")
@@ -273,6 +405,17 @@ type twoBad struct {
 	Ratio float64 `config:"ratio,1" help:"floats are not read"`
 }
 
+// TestEveryMistakeInADeclarationIsReportedTogether
+//
+//	tests: config.NewSchema
+//	behaviour: three bad fields are all named in one refusal with no schema
+//	anti-test of: TestAGoodSchemaIsMade
+//	ft:id=config.typed_declare.every_mistake_in_a_declaration_is_reported_together
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestEveryMistakeInADeclarationIsReportedTogether(t *testing.T) {
 	schema, err := config.NewSchema[twoBad]()
 	if err == nil {
@@ -290,6 +433,17 @@ func TestEveryMistakeInADeclarationIsReportedTogether(t *testing.T) {
 	}
 }
 
+// TestATypeThatIsNotAStructIsRefused
+//
+//	tests: config.NewSchema
+//	behaviour: a file type that is not a struct is refused with no schema
+//	ft:id=config.typed_declare.a_type_that_is_not_a_struct_is_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestATypeThatIsNotAStructIsRefused(t *testing.T) {
 	schema, err := config.NewSchema[int]()
 	if err == nil {
@@ -304,6 +458,17 @@ func TestATypeThatIsNotAStructIsRefused(t *testing.T) {
 	}
 }
 
+// TestKeysRejectExtraFieldsEvenWhenTailIsSpelledCorrectly
+//
+//	tests: config.NewSchema
+//	behaviour: a tag with a fourth part is refused
+//	ft:id=config.typed_declare.keys_reject_extra_fields_even_when_tail_is_spelled_correctly
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestKeysRejectExtraFieldsEvenWhenTailIsSpelledCorrectly(t *testing.T) {
 	type invalid struct {
 		Value quiet `config:"value,1,tail,extra" help:"a value"`
@@ -314,6 +479,17 @@ func TestKeysRejectExtraFieldsEvenWhenTailIsSpelledCorrectly(t *testing.T) {
 	}
 }
 
+// TestInvalidKeyDoesNotClaimItsName
+//
+//	tests: config.NewSchema
+//	behaviour: a refused field does not make a later good field with its key a duplicate
+//	ft:id=config.typed_declare.invalid_key_does_not_claim_its_name
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestInvalidKeyDoesNotClaimItsName(t *testing.T) {
 	type invalid struct {
 		Broken string `config:"store,1"`

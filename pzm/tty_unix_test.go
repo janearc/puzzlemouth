@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 //go:build darwin || linux || freebsd || netbsd || openbsd || dragonfly
 
 package pzm_test
@@ -12,6 +14,17 @@ import (
 	"github.com/janearc/puzzlemouth/pzm"
 )
 
+// TestBareStartupRequiresBothTerminalEnds
+//
+//	tests: Tool.Bare, Tool.Run
+//	behaviour: the bare verb runs only when both input and output are terminals
+//	ft:id=pzm.tty_unix.bare_startup_requires_both_terminal_ends
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic;build-tags:darwin,linux,freebsd,netbsd,openbsd,dragonfly
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestBareStartupRequiresBothTerminalEnds(t *testing.T) {
 	master, slave, err := pty.Open()
 	if err != nil {

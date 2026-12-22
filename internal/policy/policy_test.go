@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package policy_test
 
 import (
@@ -21,6 +23,16 @@ var update = flag.Bool("update-policy", false, "regenerate the compiled policy c
 
 // TestGeneratedCatalog compares the compiled choices to the full, validated
 // provenance data. It also ensures no runtime-only or stale choices exist.
+//
+//	tests: policy.Int, numbers.Read
+//	behaviour: the compiled catalog matches the picked values in the yml files
+//	ft:id=policy.policy.generated_catalog
+//	ft:role=correctness
+//	ft:inputs=fixture:*.yml
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=census
+//	added: 2026-12-06
 func TestGeneratedCatalog(t *testing.T) {
 	choices := readChoices(t)
 	var src strings.Builder
@@ -92,6 +104,17 @@ func readChoices(t *testing.T) map[string]int {
 	return choices
 }
 
+// TestUnknownPolicyNamesFail
+//
+//	tests: policy.Int
+//	behaviour: an unknown policy name panics and names itself
+//	ft:id=policy.policy.unknown_policy_names_fail
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestUnknownPolicyNamesFail(t *testing.T) {
 	defer expectMissing(t)
 	policy.Int("unknown-policy")

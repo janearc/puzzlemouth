@@ -1,5 +1,16 @@
 # changelog
 
+## v0.1.8
+
+added:
+
+- `--completion zsh`, on every tool: a script that completes its verbs and
+  flags, with their help. see doc/verbs.md.
+- every test says what it proves and when it was added, by scrith's test
+  schema.
+- a banner for the readme: a shoebill, drawn by slayer. `doc/assets` holds
+  the scene, the lettering and how to draw it again.
+
 ## v0.1.7
 
 v0.1.6 is withdrawn: it turned `config.Line` and `numbers.Number` into

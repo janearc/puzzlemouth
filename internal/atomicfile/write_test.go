@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package atomicfile_test
 
 import (
@@ -16,6 +18,16 @@ import (
 // onlyTarget is the defined entry count after removing the failed temporary file.
 const onlyTarget = 1
 
+// TestPublishReplacesOnlyTheTarget
+//
+//	tests: atomicfile.Write
+//	behaviour: writes replace the target and failed ones leave no other files behind
+//	ft:id=atomicfile.write.publish_replaces_only_the_target
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestPublishReplacesOnlyTheTarget(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "result")
@@ -48,6 +60,17 @@ func TestPublishReplacesOnlyTheTarget(t *testing.T) {
 	}
 }
 
+// TestFailedStreamCannotReplaceTarget
+//
+//	tests: atomicfile.Write
+//	behaviour: a reader that fails partway returns its error and leaves the old file alone
+//	anti-test of: TestPublishReplacesOnlyTheTarget
+//	ft:id=atomicfile.write.failed_stream_cannot_replace_target
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestFailedStreamCannotReplaceTarget(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "target")

@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -9,6 +11,17 @@ import (
 	"github.com/janearc/puzzlemouth/verb"
 )
 
+// TestNamedArgumentsThroughDispatch
+//
+//	tests: Tool.Declare, Command.WithArguments, Tool.RunWith, Call.Words
+//	behaviour: declared positions bind words to names, and a wrong count or help request never runs the verb
+//	ft:id=pzm.arguments_integration.named_arguments_through_dispatch
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestNamedArgumentsThroughDispatch(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	for _, declaration := range []struct {
@@ -38,6 +51,18 @@ func TestNamedArgumentsThroughDispatch(t *testing.T) {
 		}
 	}
 }
+
+// TestInvalidArgumentDeclarations
+//
+//	tests: Command.WithArguments, Tool.Check
+//	behaviour: Check refuses repeated, badly named or wrongly ordered argument positions
+//	ft:id=pzm.arguments_integration.invalid_argument_declarations
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestInvalidArgumentDeclarations(t *testing.T) {
 	argument := pzm.Word("A")
 	for _, args := range [][]pzm.Argument{{argument, argument}, {pzm.Word("lower")}, {pzm.Word("A").Optional(), pzm.Word("B")}, {pzm.Rest("A"), pzm.Word("B")}, {pzm.Text("A"), pzm.Word("B")}} {
@@ -49,6 +74,17 @@ func TestInvalidArgumentDeclarations(t *testing.T) {
 	}
 }
 
+// TestInvalidDeclarationDiagnosticsThroughDispatch
+//
+//	tests: Tool.Arguments, Tool.RunWith
+//	behaviour: a tool with a bad declaration refuses to run and its error names what is wrong
+//	ft:id=pzm.arguments_integration.invalid_declaration_diagnostics_through_dispatch
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestInvalidDeclarationDiagnosticsThroughDispatch(t *testing.T) {
 	cmd := pzm.NewCommand("read", "read", "# read", "Example_read", readsOnly, unexpectedDispatch)
 	for _, tc := range []struct {
@@ -71,6 +107,17 @@ func TestInvalidDeclarationDiagnosticsThroughDispatch(t *testing.T) {
 	}
 }
 
+// TestExplicitlyEmptyArgumentsThroughDispatch
+//
+//	tests: Command.WithArguments, Tool.RunWith
+//	behaviour: a verb declared with no arguments runs bare and refuses any word after it
+//	ft:id=pzm.arguments_integration.explicitly_empty_arguments_through_dispatch
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestExplicitlyEmptyArgumentsThroughDispatch(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	var calls callCount
@@ -89,6 +136,16 @@ func TestExplicitlyEmptyArgumentsThroughDispatch(t *testing.T) {
 	}
 }
 
+// TestCachedTextHelpKeepsQuotingInstructions
+//
+//	tests: pzm.Text, Tool.RunWith
+//	behaviour: only text verbs carry the quoting advice, and every help spelling prints the same page
+//	ft:id=pzm.arguments_integration.cached_text_help_keeps_quoting_instructions
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestCachedTextHelpKeepsQuotingInstructions(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	text := pzm.Text("TEXT")
@@ -113,6 +170,17 @@ func TestCachedTextHelpKeepsQuotingInstructions(t *testing.T) {
 	}
 }
 
+// TestFlagCollisionReportsEachMatchingCommandOnce
+//
+//	tests: Tool.Declare, Command.WithShort, Command.WithFlags, Tool.RunWith
+//	behaviour: a flag reusing a verb's selector is reported once for that verb and no handler runs
+//	ft:id=pzm.arguments_integration.flag_collision_reports_each_matching_command_once
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestFlagCollisionReportsEachMatchingCommandOnce(t *testing.T) {
 	for _, tc := range []struct {
 		short verb.Short
@@ -137,6 +205,16 @@ func writePositions(call pzm.Call) error {
 	return err
 }
 
+// TestCommandAroundRunsAfterValidation
+//
+//	tests: Command.Around, Command.WithArguments, Tool.RunWith
+//	behaviour: a wrapper runs only for a valid call, never for help or a refused word count
+//	ft:id=pzm.arguments_integration.command_around_runs_after_validation
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-07
 func TestCommandAroundRunsAfterValidation(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	var setup, handler callCount

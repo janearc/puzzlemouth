@@ -180,7 +180,13 @@ short clusters and single-dash long names have executable examples in the
 
 ## Reserved names and proposals
 
-Pzm provides `--help`, `--agent-help`, `--age` and `--who`. It adds
+Pzm provides `--help`, `--agent-help`, `--age` and `--who`. A person using
+zsh can have every tool complete its verbs and flags, with their help, by
+adding a line for it to `.zshrc` after `compinit`:
+
+    source <(demo --completion zsh)
+
+A tool that declares its own `completion` keeps it. Pzm adds
 `--dry-run` to verbs that write and `--share` to heavy verbs. Presentation
 flags are available to all verbs. A production tool refuses a parsed or
 populated standard Go flag registry.

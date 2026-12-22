@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package config_test
 
 import (
@@ -20,6 +22,17 @@ type documentedBlock struct {
 	Set  [][]string `config:"set,2+" help:"a name and its value"`
 }
 
+// TestSettingsAreInFieldOrderWithTheirWordsAndHelp
+//
+//	tests: Schema.Settings, Setting.Key, Setting.Words, Setting.Help
+//	behaviour: settings follow field order and carry each key's word range and help
+//	ft:id=config.typed_settings.settings_are_in_field_order_with_their_words_and_help
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=census
+//	added: 2026-10-30
 func TestSettingsAreInFieldOrderWithTheirWordsAndHelp(t *testing.T) {
 	schema := buildSchema[documented](t)
 	settings := schema.Settings()
@@ -47,6 +60,16 @@ func TestSettingsAreInFieldOrderWithTheirWordsAndHelp(t *testing.T) {
 	}
 }
 
+// TestSettingsSayWhichKeysTakeATailAndWhichOpenABlock
+//
+//	tests: Schema.Settings, Setting.Tail, Setting.Block
+//	behaviour: settings mark the tailed key and the block key
+//	ft:id=config.typed_settings.settings_say_which_keys_take_a_tail_and_which_open_a_block
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestSettingsSayWhichKeysTakeATailAndWhichOpenABlock(t *testing.T) {
 	schema := buildSchema[documented](t)
 	tails := map[string]bool{}
@@ -63,6 +86,16 @@ func TestSettingsSayWhichKeysTakeATailAndWhichOpenABlock(t *testing.T) {
 	}
 }
 
+// TestABlocksSettingsHoldItsInnerSettingsInFieldOrder
+//
+//	tests: Schema.Settings, Setting.In
+//	behaviour: only a block setting has inner settings, listed in field order with their help
+//	ft:id=config.typed_settings.a_blocks_settings_hold_its_inner_settings_in_field_order
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestABlocksSettingsHoldItsInnerSettingsInFieldOrder(t *testing.T) {
 	schema := buildSchema[documented](t)
 	for _, each := range schema.Settings() {
@@ -87,6 +120,16 @@ func TestABlocksSettingsHoldItsInnerSettingsInFieldOrder(t *testing.T) {
 	}
 }
 
+// TestAnUntaggedFieldIsNotASetting
+//
+//	tests: Schema.Settings, Setting.Key
+//	behaviour: a field with no config tag is not listed
+//	ft:id=config.typed_settings.an_untagged_field_is_not_a_setting
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestAnUntaggedFieldIsNotASetting(t *testing.T) {
 	schema := buildSchema[documented](t)
 	for _, each := range schema.Settings() {

@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package who_test
 
 import (
@@ -6,6 +8,17 @@ import (
 	"github.com/janearc/puzzlemouth/internal/who"
 )
 
+// TestOf
+//
+//	tests: who.Of
+//	behaviour: signer, builder and sessions are each said or said to be missing
+//	ft:id=who.who.of
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-10-09
 func TestOf(t *testing.T) {
 	cases := []struct {
 		who, sids, signer, want string
@@ -36,12 +49,33 @@ func TestOf(t *testing.T) {
 	}
 }
 
+// TestUncheckedRetainsStamps
+//
+//	tests: who.Unchecked
+//	behaviour: an unchecked signature still reports the builder and sessions
+//	ft:id=who.who.unchecked_retains_stamps
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestUncheckedRetainsStamps(t *testing.T) {
 	if got := who.Unchecked("demo", "Ada", "one,two"); got != "demo signature was not checked\ndemo was built by Ada\nthe last sessions to commit: one, two" {
 		t.Fatal(got)
 	}
 }
 
+// TestUncheckedWithNoBuilderCannotAttributeCommitSessions
+//
+//	tests: who.Unchecked
+//	behaviour: with no builder the sessions are not reported
+//	anti-test of: TestUncheckedRetainsStamps
+//	ft:id=who.who.unchecked_with_no_builder_cannot_attribute_commit_sessions
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestUncheckedWithNoBuilderCannotAttributeCommitSessions(t *testing.T) {
 	got := who.Unchecked("demo", "", "unattributed-session")
 	want := "demo signature was not checked\ndemo was built by go rather than by game: no builder and no sessions in it"

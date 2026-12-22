@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -31,6 +33,15 @@ func peek(failing bool) *pzm.Tool {
 
 // Called bare, peek runs the verb named. Its exit code is that verb's: 0
 // when it runs and 1 when it fails. Words after the tool read as before.
+//
+//	tests: Tool.Bare, Tool.Invoke, Invocation.WithTerminal
+//	behaviour: at a terminal a call with no words runs the bare verb and exits with that verb's code
+//	ft:id=pzm.bare.a_bare_call_runs_the_verb_named
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-21
 func TestABareCallRunsTheVerbNamed(t *testing.T) {
 	for _, each := range []struct {
 		args    []string
@@ -62,6 +73,16 @@ func TestABareCallRunsTheVerbNamed(t *testing.T) {
 
 // The tool's own flags with no verb are still refused. Given --in and
 // nothing else, the tool has been asked something it cannot tell.
+//
+//	tests: Tool.Bare, Tool.Run
+//	behaviour: the tool's own flags with no verb are refused even where a bare verb is named
+//	ft:id=pzm.bare.tool_flags_alone_are_still_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-21
 func TestToolFlagsAloneAreStillRefused(t *testing.T) {
 	var out, errs strings.Builder
 	code := peek(false).Run([]string{"--in", "attic"}, &out, &errs)
@@ -74,6 +95,16 @@ func TestToolFlagsAloneAreStillRefused(t *testing.T) {
 
 // --help and --agent-help still print help, and each says what a bare
 // call runs; a tool that names none says nothing of it.
+//
+//	tests: Tool.Bare, Tool.Run
+//	behaviour: both help pages name the bare verb, and a tool without one says nothing of it
+//	ft:id=pzm.bare.help_says_what_a_bare_call_runs
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-10-21
 func TestHelpSaysWhatABareCallRuns(t *testing.T) {
 	for _, each := range []struct {
 		args []string
@@ -113,6 +144,16 @@ func TestHelpSaysWhatABareCallRuns(t *testing.T) {
 // Check refuses a Bare that names none of the tool's verbs. pzm's own
 // verbs count as none. It refuses a second Bare too. Such a tool runs
 // nothing.
+//
+//	tests: Tool.Bare, Tool.Check, Tool.Run
+//	behaviour: a Bare naming no verb of the tool's, or given twice, is refused and runs nothing
+//	anti-test of: TestBareMayComeFirst
+//	ft:id=pzm.bare.bare_is_refused_when_it_names_no_verb
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-21
 func TestBareIsRefusedWhenItNamesNoVerb(t *testing.T) {
 	for _, each := range []struct {
 		names []verb.Name
@@ -144,6 +185,15 @@ func TestBareIsRefusedWhenItNamesNoVerb(t *testing.T) {
 }
 
 // Bare may come before the verb it names is declared.
+//
+//	tests: Tool.Bare, Tool.Verb, Tool.Invoke
+//	behaviour: Bare may name a verb that is declared after it
+//	ft:id=pzm.bare.bare_may_come_first
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-21
 func TestBareMayComeFirst(t *testing.T) {
 	tool := pzm.New("peek", "looks without touching", "", "", "", "")
 	tool.Bare("look")
@@ -159,6 +209,15 @@ func TestBareMayComeFirst(t *testing.T) {
 }
 
 // doc/bare.md shows the help lines peek prints, word for word.
+//
+//	tests: Tool.Run
+//	behaviour: the bare-call help lines in doc/bare.md are the ones the tool prints
+//	ft:id=pzm.bare.bare_md_shows_what_the_tool_says
+//	ft:role=correctness
+//	ft:inputs=fixture:../doc/bare.md
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-21
 func TestBareMdShowsWhatTheToolSays(t *testing.T) {
 	raw, err := os.ReadFile("../doc/bare.md")
 	if err != nil {
@@ -189,6 +248,16 @@ func TestBareMdShowsWhatTheToolSays(t *testing.T) {
 
 // Away from a terminal a bare call prints the help and runs nothing. That
 // is how an agent's shell runs it. The verb still runs by name.
+//
+//	tests: Tool.Bare, Tool.Run
+//	behaviour: away from a terminal a bare call prints help, and the verb still runs by name
+//	anti-test of: TestABareCallRunsTheVerbNamed
+//	ft:id=pzm.bare.a_bare_call_away_from_a_terminal_prints_help
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-21
 func TestABareCallAwayFromATerminalPrintsHelp(t *testing.T) {
 	tool := peek(false)
 	var out, errs strings.Builder
@@ -209,6 +278,16 @@ func TestABareCallAwayFromATerminalPrintsHelp(t *testing.T) {
 // With no check put in its place, a tool asks of the call itself. None
 // of these is a terminal: /dev/null; a pipe; a file on disk; a reader
 // that is no file. Each bare call prints the help.
+//
+//	tests: Tool.Bare, Tool.RunWith
+//	behaviour: a bare call through RunWith prints help for each of these streams and runs nothing
+//	ft:id=pzm.bare.only_a_terminal_is_a_terminal
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-21
 func TestOnlyATerminalIsATerminal(t *testing.T) {
 	tool := pzm.New("peek", "looks without touching", "", "", "", "")
 	tool.Verb("look", verb.NoShort, "says what is there", "# look", "Example_look",
@@ -272,6 +351,16 @@ func tidyRoom(call pzm.Call) error {
 func cannotSee(pzm.Call) error { return errors.New("could not see") }
 
 // One terminal invocation must not change how the next call to the same tool runs.
+//
+//	tests: Tool.Invoke, Invocation.WithTerminal
+//	behaviour: terminal state given to one invocation does not carry into the next on the same tool
+//	ft:id=pzm.bare.terminal_selection_belongs_to_one_invocation
+//	ft:role=regression
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestTerminalSelectionBelongsToOneInvocation(t *testing.T) {
 	tool := peek(false)
 	var out, errs strings.Builder
@@ -289,6 +378,16 @@ func TestTerminalSelectionBelongsToOneInvocation(t *testing.T) {
 
 // Bare takes the canonical verb name even when the short spelling selects
 // the same handler on the command line.
+//
+//	tests: Tool.Bare, Command.WithShort, Tool.Invoke
+//	behaviour: Bare given a verb's short flag instead of its name is refused and runs nothing
+//	ft:id=pzm.bare.bare_refuses_a_short_selector_as_its_declaration_name
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestBareRefusesAShortSelectorAsItsDeclarationName(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	command := pzm.NewCommand("read", "read", "# read", "Example_read", readsOnly, unexpectedDispatch)

@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -11,6 +13,16 @@ import (
 	"github.com/janearc/puzzlemouth/verb"
 )
 
+// TestUnrelatedVerbsDoNotIncreaseWarmDispatchAllocations
+//
+//	tests: Tool.Declare, Tool.RunWith
+//	behaviour: warm dispatch allocations stay bounded as verbs are added, and help is cached
+//	ft:id=pzm.dispatch_cost.unrelated_verbs_do_not_increase_warm_dispatch_allocations
+//	ft:role=hot-path
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestUnrelatedVerbsDoNotIncreaseWarmDispatchAllocations(t *testing.T) {
 	small, large := dispatchBenchmarkTool(one), dispatchBenchmarkTool(policy.Int("pzm-benchmark-medium-verbs"))
 
@@ -39,6 +51,17 @@ func dispatchBenchmarkTool(verbCount int) *pzm.Tool {
 	return tool
 }
 
+// BenchmarkDeclarationAndDispatch
+//
+//	tests: pzm.NewTool, Tool.Declare, Tool.RunWith
+//	behaviour: reports the cost of building a tool and its first dispatch at three verb counts
+//	ft:id=pzm.dispatch_cost.declaration_and_dispatch
+//	ft:role=hot-path
+//	ft:inputs=inline
+//	ft:constraints=wall-clock
+//	ft:objective=allocs
+//	ft:no-antitest=benchmark
+//	added: 2026-12-06
 func BenchmarkDeclarationAndDispatch(benchmark *testing.B) {
 	for _, size := range []dispatchSize{one, dispatchSize(policy.Int("pzm-benchmark-medium-verbs")), dispatchSize(policy.Int("pzm-benchmark-large-verbs"))} {
 		benchmark.Run(fmt.Sprint(size), size.run)
@@ -46,6 +69,17 @@ func BenchmarkDeclarationAndDispatch(benchmark *testing.B) {
 
 }
 
+// TestIndexedDeclarationDiagnostics
+//
+//	tests: Tool.Declare, Tool.Flags, Tool.Check
+//	behaviour: selector conflicts name their owner, and a rejected batch's flags stay unclaimed
+//	ft:id=pzm.dispatch_cost.indexed_declaration_diagnostics
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestIndexedDeclarationDiagnostics(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	run := doNothing

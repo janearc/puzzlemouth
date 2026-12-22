@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package config_test
 
 import (
@@ -74,10 +76,30 @@ func pzmSettingsFile(t *testing.T, text []byte) string {
 	return path
 }
 
+// TestPzmsDeclarationIsMade
+//
+//	tests: config.NewSchema
+//	behaviour: a declaration with a tailed signer setter and a width setter is accepted
+//	ft:id=config.typed_pzm.pzms_declaration_is_made
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestPzmsDeclarationIsMade(t *testing.T) {
 	buildSchema[pzmFile](t)
 }
 
+// TestPzmsSettingsAreReadFromARealFile
+//
+//	tests: Schema.Read, LineSetter.SetLine
+//	behaviour: signers and width are read from a settings file on disk
+//	ft:id=config.typed_pzm.pzms_settings_are_read_from_a_real_file
+//	ft:role=correctness
+//	ft:inputs=inline;temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestPzmsSettingsAreReadFromARealFile(t *testing.T) {
 	text := lines("# who may sign", "signer ada@example.invalid :: Ada Lovelace",
 		"signer grace@example.invalid :: Grace Hopper", "help-width 80")
@@ -105,6 +127,16 @@ func TestPzmsSettingsAreReadFromARealFile(t *testing.T) {
 	}
 }
 
+// TestPzmsWidthKeepsItsDefaultWhenTheFileSaysNothing
+//
+//	tests: Schema.Read
+//	behaviour: an empty file leaves a setter typed field at its default
+//	ft:id=config.typed_pzm.pzms_width_keeps_its_default_when_the_file_says_nothing
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestPzmsWidthKeepsItsDefaultWhenTheFileSaysNothing(t *testing.T) {
 	start := pzmFile{Width: defaultWidth}
 	got, err := readInto(t, start, nil)
@@ -116,21 +148,65 @@ func TestPzmsWidthKeepsItsDefaultWhenTheFileSaysNothing(t *testing.T) {
 	}
 }
 
+// TestPzmsSignerWithoutATailIsRefusedAtItsLine
+//
+//	tests: Schema.Read
+//	behaviour: a signer line with no tail is refused at its line and key
+//	anti-test of: TestPzmsSettingsAreReadFromARealFile
+//	ft:id=config.typed_pzm.pzms_signer_without_a_tail_is_refused_at_its_line
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestPzmsSignerWithoutATailIsRefusedAtItsLine(t *testing.T) {
 	_, err := readInto(t, pzmFile{}, lines("help-width 80", "signer ada@example.invalid"))
 	refusedAt(t, err, lineTwo, "signer")
 }
 
+// TestPzmsWidthThatIsNotAWidthIsRefusedWithTheSetterReason
+//
+//	tests: Schema.Read, LineSetter.SetLine
+//	behaviour: a width that is not a number is refused at its line and key
+//	ft:id=config.typed_pzm.pzms_width_that_is_not_a_width_is_refused_with_the_setter_reason
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestPzmsWidthThatIsNotAWidthIsRefusedWithTheSetterReason(t *testing.T) {
 	_, err := readInto(t, pzmFile{}, lines("help-width wide"))
 	refusedAt(t, err, lineOne, "help-width")
 }
 
+// TestPzmsHelpWidthTwiceIsRefusedAtTheSecondLine
+//
+//	tests: Schema.Read
+//	behaviour: a second line for a setter typed scalar is refused
+//	ft:id=config.typed_pzm.pzms_help_width_twice_is_refused_at_the_second_line
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestPzmsHelpWidthTwiceIsRefusedAtTheSecondLine(t *testing.T) {
 	_, err := readInto(t, pzmFile{}, lines("help-width 80", "help-width 90"))
 	refusedAt(t, err, lineTwo, "help-width")
 }
 
+// TestPzmsSettingsListSignerAndHelpWidth
+//
+//	tests: Schema.Settings, Setting.Tail
+//	behaviour: settings list both keys in order and say only the signer takes a tail
+//	ft:id=config.typed_pzm.pzms_settings_list_signer_and_help_width
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=census
+//	added: 2026-10-30
 func TestPzmsSettingsListSignerAndHelpWidth(t *testing.T) {
 	schema := buildSchema[pzmFile](t)
 	var keys []string

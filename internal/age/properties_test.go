@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package age_test
 
 import (
@@ -32,6 +34,15 @@ var commits = []string{"284aab1", "284aab1-dirty", "0000000", "abc"}
 
 // Of says how old a commit is to the second. It names the command and
 // the short commit.
+//
+//	tests: age.Of
+//	behaviour: the age is now minus the commit time, beside the command and commit
+//	ft:id=age.properties.age_is_the_time_between_the_commit_and_now
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAgeIsTheTimeBetweenTheCommitAndNow(t *testing.T) {
 	rapid.Check(t, checkAge)
 }
@@ -49,6 +60,16 @@ func checkAge(t *rapid.T) {
 
 // Anti-test: with no commit or the commit dev, Of says go built it and
 // names no commit.
+//
+//	tests: age.Of
+//	behaviour: an empty or dev commit is said to be built by go, with no age
+//	anti-test of: TestAgeIsTheTimeBetweenTheCommitAndNow
+//	ft:id=age.properties.an_unstamped_build_names_no_commit
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAnUnstampedBuildNamesNoCommit(t *testing.T) {
 	rapid.Check(t, checkUnstamped)
 }
@@ -66,6 +87,16 @@ func checkUnstamped(t *rapid.T) {
 
 // Anti-test: a commit time that is not a time is given back as it was
 // written, with no age made up for it.
+//
+//	tests: age.Of
+//	behaviour: an unparsable commit time is repeated as written with no age
+//	ft:id=age.properties.a_commit_time_that_is_no_time_gets_no_age
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-24
 func TestACommitTimeThatIsNoTimeGetsNoAge(t *testing.T) {
 	rapid.Check(t, checkNoTime)
 }

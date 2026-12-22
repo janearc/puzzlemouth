@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -76,6 +78,16 @@ func holds(sample, lines []string) bool {
 
 // holds finds a sample only whole and in order: one scrambled, cut short
 // of a line, or broken by a line between is not held.
+//
+//	tests: holds
+//	behaviour: a sample is held only when its lines appear whole, in order and unbroken
+//	ft:id=pzm.docs.holds_takes_only_the_whole_sample
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-10-18
 func TestHoldsTakesOnlyTheWholeSample(t *testing.T) {
 	lines := []string{"a := 1", "b := 2", "c := 3", "d := 4"}
 	for _, each := range []struct {
@@ -121,6 +133,16 @@ func refusals(t *testing.T) map[string]string {
 
 // Each refusal on doc/flags.md is what the page's sample tool says, word
 // for word, and nothing runs.
+//
+//	tests: Tool.Run, pzm.Switch, pzm.Value, pzm.List
+//	behaviour: the refusals doc/flags.md shows are what the tool prints, and each exits 2
+//	ft:id=pzm.docs.the_refusals_on_the_page_are_the_tools
+//	ft:role=correctness
+//	ft:inputs=fixture:../doc/flags.md
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-18
 func TestTheRefusalsOnThePageAreTheTools(t *testing.T) {
 	said := refusals(t)
 	for _, scenario := range []string{"hi hello --bogus", "hi hello --name", "hi hello --loud=yes", "hi hello -l --loud", "hi hello --to ada,,bo"} {
@@ -147,6 +169,16 @@ func TestTheRefusalsOnThePageAreTheTools(t *testing.T) {
 // Each page's Go sample runs. It is an unbroken run of the lines of the
 // example the page names, in their order. So the docs cannot drift from
 // what runs. The pages are the README and three in doc/.
+//
+//	tests: samples, body, holds, lastLine
+//	behaviour: each page's Go sample is an unbroken part of the example it is paired with
+//	ft:id=pzm.docs.the_docs_samples_run
+//	ft:role=correctness
+//	ft:inputs=fixture:../README.md;fixture:../doc
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=census
+//	added: 2026-10-18
 func TestTheDocsSamplesRun(t *testing.T) {
 	var raw []byte
 	for _, file := range []string{"flag_example_test.go",

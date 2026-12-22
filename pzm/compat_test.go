@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -9,6 +11,16 @@ import (
 	"github.com/janearc/puzzlemouth/verb"
 )
 
+// TestLegacyAliasLeavesCommandSelectorIndependent
+//
+//	tests: Flag.LegacyLongAs, Tool.RunWith
+//	behaviour: a legacy one-dash flag alias does not capture the verb spelled by the same word
+//	ft:id=pzm.compat.legacy_alias_leaves_command_selector_independent
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-07
 func TestLegacyAliasLeavesCommandSelectorIndependent(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	tool.Declare(pzm.NewCommand("prove", "verify a file", "# prove", "Example_prove",
@@ -44,6 +56,17 @@ func TestLegacyAliasLeavesCommandSelectorIndependent(t *testing.T) {
 	}
 }
 
+// TestLegacyAliasCollisionRefused
+//
+//	tests: Flag.LegacyLongAs, Tool.Flags, Tool.Check
+//	behaviour: Check refuses two flags that claim one legacy alias
+//	anti-test of: TestLegacyAliasLeavesCommandSelectorIndependent
+//	ft:id=pzm.compat.legacy_alias_collision_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-07
 func TestLegacyAliasCollisionRefused(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	tool.Flags(pzm.Value("previous-proof", verb.NoShort, "previous payload").LegacyLongAs("prove"))
@@ -59,6 +82,16 @@ func writeProofPath(call pzm.Call) error {
 	return err
 }
 
+// TestGameCompatibility
+//
+//	tests: pzm.New, Tool.Alias, Flag.LegacyLong, Tool.RunWith
+//	behaviour: legacy one-dash flags, optional values, aliases and old help spellings still parse
+//	ft:id=pzm.compat.game_compatibility
+//	ft:role=regression
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestGameCompatibility(t *testing.T) {
 	tool := pzm.New("game", "checks arguments", "", "", "", "")
 	tool.Verb("history", verb.NoShort, "history", "# history", "Example_history", readsOnly, showHistory)
@@ -101,6 +134,17 @@ func TestGameCompatibility(t *testing.T) {
 	}
 }
 
+// TestCompatibilityRefusalsAndFlagOwnership
+//
+//	tests: Flag.LegacyLong, Tool.Check, Tool.RunWith
+//	behaviour: ambiguous legacy names are refused, and each legacy flag belongs only to its own verb
+//	ft:id=pzm.compat.compatibility_refusals_and_flag_ownership
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestCompatibilityRefusalsAndFlagOwnership(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -140,6 +184,17 @@ func TestCompatibilityRefusalsAndFlagOwnership(t *testing.T) {
 	}
 }
 
+// TestBareAliasesAndTheirHelp
+//
+//	tests: Command.WithAliases, Tool.Alias, Tool.RunWith, Tool.Check
+//	behaviour: a verb alias runs its target and shows in help, and an invalid alias fails Check
+//	ft:id=pzm.compat.bare_aliases_and_their_help
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestBareAliasesAndTheirHelp(t *testing.T) {
 	tool := pzm.NewTool("game", "game", pzm.BuildInfo{})
 	tool.Declare(pzm.NewCommand("history", "show history", "# history", "Example_history", readsOnly, writeAliasOptions).WithFlags(pzm.OptionalValue("again", verb.NoShort, "repeat").LegacyLong()).WithAliases("who", "past"))
@@ -168,6 +223,17 @@ func TestBareAliasesAndTheirHelp(t *testing.T) {
 	}
 }
 
+// TestTextAndClustersWithCompatibilityOptions
+//
+//	tests: pzm.Text, pzm.OptionalValue, Tool.RunWith, Tool.Check
+//	behaviour: clusters expand and text stays literal while legacy and optional-value flags are declared
+//	ft:id=pzm.compat.text_and_clusters_with_compatibility_options
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestTextAndClustersWithCompatibilityOptions(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	for _, text := range []bool{true, false} {
@@ -205,6 +271,16 @@ func TestTextAndClustersWithCompatibilityOptions(t *testing.T) {
 	}
 }
 
+// TestGlobalCompatibilityTableFollowsRedeclaration
+//
+//	tests: Tool.Flags, Flag.LegacyLong, Tool.RunWith
+//	behaviour: legacy flags declared after the tool has already run are honoured on the next call
+//	ft:id=pzm.compat.global_compatibility_table_follows_redeclaration
+//	ft:role=regression
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestGlobalCompatibilityTableFollowsRedeclaration(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	tool.Verb("read", verb.NoShort, "read", "# read", "Example_read", readsOnly, writeRequestedReport)
@@ -231,6 +307,15 @@ func TestGlobalCompatibilityTableFollowsRedeclaration(t *testing.T) {
 // Compare shorthand clusters against their explicitly expanded declaration.
 // Switches can precede an attached value. Once a value begins, every
 // following letter belongs to it, including a letter that is also a short.
+//
+//	tests: pzm.OptionalValue, Flag.LegacyLong, Tool.RunWith
+//	behaviour: a short flag cluster gives a verb exactly what its spelled-out long form gives
+//	ft:id=pzm.compat.compatibility_clusters_match_expanded_invocations
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestCompatibilityClustersMatchExpandedInvocations(t *testing.T) {
 	tool := pzm.NewTool("cluster", "cluster", pzm.BuildInfo{})
 	cmd := pzm.NewCommand("read", "read", "# read", "Example_read", readsOnly, writeClusterOptions)
@@ -256,6 +341,17 @@ func TestCompatibilityClustersMatchExpandedInvocations(t *testing.T) {
 	}
 }
 
+// TestBothAgentHelpSpellingsSharePflagBooleanValues
+//
+//	tests: Tool.RunWith
+//	behaviour: --agent-help and --help-claude read a boolean value the same way
+//	ft:id=pzm.compat.both_agent_help_spellings_share_pflag_boolean_values
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-05
 func TestBothAgentHelpSpellingsSharePflagBooleanValues(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	for _, value := range []string{"false", "t"} {
@@ -271,6 +367,16 @@ func TestBothAgentHelpSpellingsSharePflagBooleanValues(t *testing.T) {
 	}
 }
 
+// TestBuiltinsWithCompatibilityFlags
+//
+//	tests: Tool.Flags, Flag.LegacyLong, Tool.RunWith
+//	behaviour: the age built-in still runs when a legacy tool flag is given beside it
+//	ft:id=pzm.compat.builtins_with_compatibility_flags
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestBuiltinsWithCompatibilityFlags(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	tool.Flags(pzm.OptionalValue("again", verb.NoShort, "repeat").LegacyLong())
@@ -282,6 +388,17 @@ func TestBuiltinsWithCompatibilityFlags(t *testing.T) {
 	}
 }
 
+// TestHelpTopicResolution
+//
+//	tests: Tool.RunWith, Command.WithAliases
+//	behaviour: help by topic matches --help for verbs and aliases, and an unknown topic is refused
+//	ft:id=pzm.compat.help_topic_resolution
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestHelpTopicResolution(t *testing.T) {
 	tool := pzm.NewTool("game", "game", pzm.BuildInfo{})
 	tool.Declare(pzm.NewCommand("history", "show history", "# history", "Example_history", readsOnly, unexpectedDispatch).WithAliases("who", "past"))
@@ -376,6 +493,16 @@ func (fixture clusterCheck) run(args []string) string {
 
 // A dashed help topic identifies a verb selector, even when a regular option
 // with a similar name is valid for the declared tool.
+//
+//	tests: Tool.RunWith, Command.WithShort
+//	behaviour: a dashed help topic resolves only when it selects a verb, not when it names a flag
+//	ft:id=pzm.compat.dashed_help_topics_require_a_command_selector
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestDashedHelpTopicsRequireACommandSelector(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	tool.Flags(pzm.Switch("verbose", 'v', "say more"))
@@ -398,6 +525,16 @@ func TestDashedHelpTopicsRequireACommandSelector(t *testing.T) {
 
 // A consumer can compare complete joined diagnostics across independently
 // built declarations. The order of invalid map entries is stable.
+//
+//	tests: Tool.Alias, Tool.Arguments, Tool.Check
+//	behaviour: alias and argument errors are listed by name whatever order they were declared in
+//	ft:id=pzm.compat.declaration_diagnostics_use_stable_name_order
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestDeclarationDiagnosticsUseStableNameOrder(t *testing.T) {
 	for _, names := range [][]verb.Name{{"west", "east", "north"}, {"north", "east", "west"}} {
 		tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})

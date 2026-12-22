@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package naming_test
 
 import (
@@ -7,6 +9,17 @@ import (
 	"pgregory.net/rapid"
 )
 
+// TestDeclarationNameBoundaries
+//
+//	tests: naming.Valid
+//	behaviour: hyphenated lowercase names pass and malformed edges, capitals and accents fail
+//	ft:id=naming.name.declaration_name_boundaries
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-06
 func TestDeclarationNameBoundaries(t *testing.T) {
 	rapid.Check(t, checkNames)
 }

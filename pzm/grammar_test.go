@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -68,6 +70,15 @@ var verbsRun = []string{"tidy", "look", "plain"}
 // The verb after the tool's own flags is the one that runs. That holds
 // however they're spelled and whatever their value is. The flags hold
 // what was given. Even a verb's name is only a value there.
+//
+//	tests: Tool.Run, Tool.Flags
+//	behaviour: the verb after the tool flags runs whatever their spelling or value
+//	ft:id=pzm.grammar.the_verb_after_the_tools_flags_is_the_one_that_runs
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestTheVerbAfterTheToolsFlagsIsTheOneThatRuns(t *testing.T) {
 	rapid.Check(t, checkTheVerbRuns)
 }
@@ -90,6 +101,16 @@ func checkTheVerbRuns(t *rapid.T) {
 // anti-tests: the word after the tool's own flags is refused when it's
 // no verb. That holds however the flags are spelled. No verb named by
 // their values runs in its place.
+//
+//	tests: Tool.Run
+//	behaviour: an unknown word after tool flags is refused and no later verb runs
+//	anti-test of: TestTheVerbAfterTheToolsFlagsIsTheOneThatRuns
+//	ft:id=pzm.grammar.a_word_that_is_no_verb_runs_no_verb
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAWordThatIsNoVerbRunsNoVerb(t *testing.T) {
 	rapid.Check(t, checkNoVerbRuns)
 }
@@ -131,6 +152,15 @@ var verbFlags = map[string][]string{"tidy": {"--tidy", "-t"},
 // Asking for a verb by its flag does what asking by its name does. The
 // flag is long or short. That holds however the tool's own flags before
 // it are spelled.
+//
+//	tests: Tool.Run
+//	behaviour: a verb's long or short flag gives the same result as its name
+//	ft:id=pzm.grammar.a_verb_asked_for_by_its_flag_runs_as_by_its_name
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAVerbAskedForByItsFlagRunsAsByItsName(t *testing.T) {
 	rapid.Check(t, checkFlagRunsAsName)
 }
@@ -176,6 +206,16 @@ var strayFlags = []stray{{"--force", "--force" + noVerb},
 // verb. Here the tool's flags are followed by a stray flag. So no verb
 // runs at all, even when one of the tool's values names one. The refusal
 // is the stray flag's, and no other.
+//
+//	tests: Tool.Run
+//	behaviour: a stray flag after tool flags is refused and no flag value runs
+//	ft:id=pzm.grammar.a_tool_flags_value_is_never_run_as_the_verb
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-24
 func TestAToolFlagsValueIsNeverRunAsTheVerb(t *testing.T) {
 	rapid.Check(t, checkValueNeverRuns)
 }
@@ -198,6 +238,15 @@ var nextWords = []string{"tidy", "--look", "-l", "nonsuch", "--force",
 	"-z", "--", "--help"}
 
 // anti-tests: running a call never changes the words it was given.
+//
+//	tests: Tool.Run
+//	behaviour: dispatch leaves the caller's argument slice unchanged
+//	ft:id=pzm.grammar.the_callers_words_are_never_changed
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestTheCallersWordsAreNeverChanged(t *testing.T) {
 	rapid.Check(t, checkWordsKept)
 }

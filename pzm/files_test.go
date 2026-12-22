@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -14,6 +16,16 @@ import (
 	"github.com/janearc/puzzlemouth/verb"
 )
 
+// TestSettingsArgumentsAndFilesAtDispatch
+//
+//	tests: Configure, Tool.Arguments, Call.Open, Call.StateDir
+//	behaviour: dispatch gives a verb its config, state and input, and refuses bad calls
+//	ft:id=pzm.files.settings_arguments_and_files_at_dispatch
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestSettingsArgumentsAndFilesAtDispatch(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -45,6 +57,16 @@ func TestSettingsArgumentsAndFilesAtDispatch(t *testing.T) {
 	}
 }
 
+// TestOmittedInvocationStreams
+//
+//	tests: Tool.Invoke, Call.Open
+//	behaviour: an invocation with no streams dispatches and reads its input as empty
+//	ft:id=pzm.files.omitted_invocation_streams
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestOmittedInvocationStreams(t *testing.T) {
 	tool := pzm.NewTool("files", "read files", pzm.BuildInfo{})
 	var read eofReader
@@ -62,6 +84,16 @@ func TestOmittedInvocationStreams(t *testing.T) {
 	}
 }
 
+// TestStateIsLazyAndErrorsReachTheCaller
+//
+//	tests: Call.StatePath, Call.StateDir
+//	behaviour: the state directory is made only on request and failure to make it exits 1
+//	ft:id=pzm.files.state_is_lazy_and_errors_reach_the_caller
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestStateIsLazyAndErrorsReachTheCaller(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -87,6 +119,16 @@ func TestStateIsLazyAndErrorsReachTheCaller(t *testing.T) {
 	}
 }
 
+// TestMissingAndUnreadableToolConfigAtDispatch
+//
+//	tests: Configure, Invocation.WithConfig
+//	behaviour: a missing config gives defaults and an unreadable one is refused
+//	ft:id=pzm.files.missing_and_unreadable_tool_config_at_dispatch
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestMissingAndUnreadableToolConfigAtDispatch(t *testing.T) {
 	tool := pzm.NewTool("reader", "reader", pzm.BuildInfo{})
 	settings := nameReader(pzm.Configure(tool, defaultName))
@@ -104,6 +146,17 @@ func TestMissingAndUnreadableToolConfigAtDispatch(t *testing.T) {
 	}
 }
 
+// TestNoHomeCannotReadProjectConfigOrCreateRelativeState
+//
+//	tests: Configure, Call.StatePath, Call.StateDir
+//	behaviour: with no home no relative config is read and no state is made
+//	ft:id=pzm.files.no_home_cannot_read_project_config_or_create_relative_state
+//	ft:role=correctness
+//	ft:inputs=temp-files;env
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestNoHomeCannotReadProjectConfigOrCreateRelativeState(t *testing.T) {
 	t.Setenv("HOME", "")
 	t.Setenv("USERPROFILE", "")
@@ -131,6 +184,17 @@ func TestNoHomeCannotReadProjectConfigOrCreateRelativeState(t *testing.T) {
 	}
 }
 
+// TestInvalidConfigurationDeclarations
+//
+//	tests: Configure, Tool.Check
+//	behaviour: Check refuses a bad schema, a nil constructor and a second config
+//	ft:id=pzm.files.invalid_configuration_declarations
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestInvalidConfigurationDeclarations(t *testing.T) {
 	for mode, want := range map[string]string{"schema": "int is not one", "constructor": "config needs a defaults constructor", "duplicate": "config already declared"} {
 		tool := pzm.New("demo", "demo", "", "", "", "")
@@ -150,6 +214,16 @@ func TestInvalidConfigurationDeclarations(t *testing.T) {
 	}
 }
 
+// TestUnboundCall
+//
+//	tests: Call.StatePath, Call.Open, Call.Words
+//	behaviour: an unbound call opens files, has no state path and panics on a word
+//	ft:id=pzm.files.unbound_call
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestUnboundCall(t *testing.T) {
 	var call pzm.Call
 	if _, err := call.StatePath(); err == nil {
@@ -260,6 +334,15 @@ func expectMissingArgument(t *testing.T) {
 
 // A handler borrowing "-" must leave the caller's real file open and positioned
 // at the next byte after closing its view.
+//
+//	tests: Call.Open, Tool.RunWith
+//	behaviour: closing the view of standard input leaves the caller's file open
+//	ft:id=pzm.files.closing_borrowed_input_leaves_caller_file_usable
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestClosingBorrowedInputLeavesCallerFileUsable(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "input")
 	if err := os.WriteFile(path, []byte("a payload"), 0600); err != nil {

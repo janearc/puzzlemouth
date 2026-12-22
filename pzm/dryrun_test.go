@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -25,6 +27,15 @@ func tidied() *pzm.Tool {
 
 // Every verb whose facts say it writes is given --dry-run, however the
 // verb is asked for and wherever among its words the flag is.
+//
+//	tests: Tool.Verb, Call.DryRun, Tool.Run
+//	behaviour: a verb whose facts say it writes takes --dry-run before or after any spelling of it
+//	ft:id=pzm.dryrun.a_verb_that_writes_is_given_dry_run
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-18
 func TestAVerbThatWritesIsGivenDryRun(t *testing.T) {
 	for _, args := range [][]string{{"tidy", "--dry-run"},
 		{"--tidy", "--dry-run"}, {"-t", "--dry-run"},
@@ -45,6 +56,16 @@ func TestAVerbThatWritesIsGivenDryRun(t *testing.T) {
 // Where a verb writes nothing there is no --dry-run. After the verb the
 // parser refuses it in its own words. Before it, the refusal says whose
 // the flag is. Given twice, it is refused as any flag is.
+//
+//	tests: Tool.Run
+//	behaviour: --dry-run is refused for a verb that only reads, and when given twice
+//	anti-test of: TestAVerbThatWritesIsGivenDryRun
+//	ft:id=pzm.dryrun.dry_run_is_only_for_a_verb_that_writes
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-18
 func TestDryRunIsOnlyForAVerbThatWrites(t *testing.T) {
 	for args, says := range map[string]string{
 		"look --dry-run":           "cache: unknown flag: --dry-run\n",
@@ -62,6 +83,15 @@ func TestDryRunIsOnlyForAVerbThatWrites(t *testing.T) {
 
 // --help shows --dry-run for a verb that writes and not for one that
 // only reads; --agent-help says each verb's facts and the flag.
+//
+//	tests: Tool.Run
+//	behaviour: help offers --dry-run only on writing verbs, and agent help states each verb's facts
+//	ft:id=pzm.dryrun.the_help_says_dry_run_and_the_facts
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-18
 func TestTheHelpSaysDryRunAndTheFacts(t *testing.T) {
 	const asks = "asks the verb to say what it would do, and do none of it"
 	const dry = "--dry-run    " + asks
@@ -87,6 +117,15 @@ func TestTheHelpSaysDryRunAndTheFacts(t *testing.T) {
 }
 
 // The tool's examples are held: tidy's shows its dry run.
+//
+//	tests: Tool.Examples
+//	behaviour: the dry-run tool's declarations and named examples pass the Examples check
+//	ft:id=pzm.dryrun.the_dry_run_example_is_held
+//	ft:role=correctness
+//	ft:inputs=fixture:os.DirFS(".")
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-18
 func TestTheDryRunExampleIsHeld(t *testing.T) {
 	if err := tidied().Examples(os.DirFS(".")); err != nil {
 		t.Error(err)

@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -79,6 +81,15 @@ func askingTool(flag pzm.Flag) *pzm.Tool {
 // Anti-tests: Check refuses a verb's flag that asks for a verb, by its
 // short letter or by its name. The verb may be another or its own. The
 // refusal names the verb and the flag.
+//
+//	tests: Tool.Check
+//	behaviour: a verb flag that shadows a verb's name or short flag is refused
+//	ft:id=pzm.tools.a_verb_flag_that_asks_for_a_verb_is_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAVerbFlagThatAsksForAVerbIsRefused(t *testing.T) {
 	for _, each := range []struct {
 		flag pzm.Flag
@@ -101,6 +112,16 @@ func TestAVerbFlagThatAsksForAVerbIsRefused(t *testing.T) {
 }
 
 // Anti-test: a flag with a letter and a name of its own is not refused.
+//
+//	tests: Tool.Check
+//	behaviour: a verb flag with its own name and letter passes Check
+//	anti-test of: TestAVerbFlagThatAsksForAVerbIsRefused
+//	ft:id=pzm.tools.a_verb_flag_that_asks_for_no_verb_is_kept
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAVerbFlagThatAsksForNoVerbIsKept(t *testing.T) {
 	for _, each := range []pzm.Flag{pzm.Switch("deep", 'e', "deeper"),
 		pzm.Value("from", verb.NoShort, "where from"),
@@ -118,6 +139,15 @@ func toolsByKey() map[string]func() *pzm.Tool {
 }
 
 // Every call in the cases file does what the golden file says.
+//
+//	tests: Tool.RunWith, Tool.Verb
+//	behaviour: the listed calls produce exactly the recorded results
+//	ft:id=pzm.tools.the_tools_are_held_to_the_golden
+//	ft:role=regression
+//	ft:inputs=fixture:testdata/tools-cases.txt;fixture:testdata/tools-golden.txt
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestTheToolsAreHeldToTheGolden(t *testing.T) {
 	cases, err := os.ReadFile(toolCasesFile)
 	if err != nil {
@@ -143,6 +173,17 @@ func TestTheToolsAreHeldToTheGolden(t *testing.T) {
 	}
 }
 
+// TestLongAndShortClashesNameEachAffectedVerbOnce
+//
+//	tests: Tool.Check
+//	behaviour: a clashing flag reports each affected verb exactly once
+//	ft:id=pzm.tools.long_and_short_clashes_name_each_affected_verb_once
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestLongAndShortClashesNameEachAffectedVerbOnce(t *testing.T) {
 	for _, tc := range []struct {
 		flag     pzm.Flag

@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package verb_test
 
 import (
@@ -23,6 +25,16 @@ func refused(facts verb.Facts) string {
 
 // Facts with none stated are refused once for each part. Each refusal
 // names the part and what to give, and all of them come at once.
+//
+//	tests: verb.New, verb.Facts
+//	behaviour: unstated facts are refused once for each part, all in one error
+//	ft:id=verb.facts.facts_left_out_are_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-18
 func TestFactsLeftOutAreRefused(t *testing.T) {
 	var unstated verb.Facts
 	said := refused(unstated)
@@ -47,6 +59,16 @@ func TestFactsLeftOutAreRefused(t *testing.T) {
 
 // Each part left out alone is refused alone, as is any value outside its
 // kind.
+//
+//	tests: verb.New, verb.NewFacts
+//	behaviour: a single unstated or unknown fact draws one refusal naming that part
+//	ft:id=verb.facts.each_fact_is_stated
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-10-18
 func TestEachFactIsStated(t *testing.T) {
 	const unstatedKind = 0 // Defined by the zero value of a fact.
 	const unknownKind = 9  // Defined to lie outside the enumeration in this fixture.
@@ -73,6 +95,16 @@ func TestEachFactIsStated(t *testing.T) {
 // Facts that cannot all be true are refused. Writing nothing means
 // changing and deleting nothing. Each named place is one line and holds
 // no semicolon, which --agent-help puts between the facts.
+//
+//	tests: verb.New, verb.NewFacts, verb.WritesTo
+//	behaviour: contradictory facts and places holding a newline or semicolon are refused
+//	ft:id=verb.facts.facts_that_cannot_be_are_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-18
 func TestFactsThatCannotBeAreRefused(t *testing.T) {
 	for _, each := range []struct {
 		facts verb.Facts
@@ -102,6 +134,16 @@ func TestFactsThatCannotBeAreRefused(t *testing.T) {
 }
 
 // Writing anywhere changes things, and writing nothing does not.
+//
+//	tests: Facts.WritesAnything, verb.WritesTo, verb.New
+//	behaviour: every place written counts as writing and WritesNothing does not
+//	ft:id=verb.facts.writes_anything_is_writing_anywhere
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-10-18
 func TestWritesAnythingIsWritingAnywhere(t *testing.T) {
 	for _, place := range []verb.Writes{verb.WritesState,
 		verb.WritesConfig, verb.WritesTree, verb.WritesTo("a channel")} {
@@ -118,6 +160,16 @@ func TestWritesAnythingIsWritingAnywhere(t *testing.T) {
 
 // Every stated fact has its words, so no line of --agent-help has a part
 // missing.
+//
+//	tests: Facts.String, verb.New
+//	behaviour: each stated fact renders as five non-empty parts separated by semicolons
+//	ft:id=verb.facts.every_fact_has_words
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=census
+//	added: 2026-10-18
 func TestEveryFactHasWords(t *testing.T) {
 	every := []verb.Facts{verb.NewFacts(verb.WritesNothing,
 		verb.LeavesAlone, verb.ThisMachine, verb.NoOne, verb.Light)}
@@ -155,6 +207,16 @@ func TestEveryFactHasWords(t *testing.T) {
 // the test: a verb is heavy when it can hold a cpu or the gpu at full
 // load, and light otherwise; pzm gives the heavy ones --share. A verb
 // that hands its heavy work to another process is not heavy itself.
+//
+//	tests: Facts.Heavy
+//	behaviour: only FullCPU and FullGPU loads are heavy
+//	ft:id=verb.facts.heavy_is_a_full_load
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-11-08
 func TestHeavyIsAFullLoad(t *testing.T) {
 	for load, heavy := range map[verb.Load]bool{verb.Light: false,
 		verb.FullCPU: true, verb.FullGPU: true, verb.Delegated: false} {
@@ -168,6 +230,16 @@ func TestHeavyIsAFullLoad(t *testing.T) {
 
 // A verb delegates only when it says Delegated, and runs until it is
 // ended only when it says UntilEnded. Each is said in its own words.
+//
+//	tests: Facts.Delegates, Facts.RunsUntilEnded, Facts.String
+//	behaviour: delegating and running until ended follow only their own facts and have their own words
+//	ft:id=verb.facts.delegated_and_until_ended_are_their_own_facts
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-12-09
 func TestDelegatedAndUntilEndedAreTheirOwnFacts(t *testing.T) {
 	for load, delegates := range map[verb.Load]bool{verb.Light: false,
 		verb.FullCPU: false, verb.FullGPU: false, verb.Delegated: true} {
@@ -254,6 +326,17 @@ func checkWritingExample(t *testing.T, example verb.Example, facts verb.Facts) e
 	return verb.Check(writing, made)
 }
 
+// TestAWritingVerbsExampleMustPassDryRun
+//
+//	tests: verb.New, verb.Check
+//	behaviour: a writing verb's example must hand --dry-run to a call, alone or in a list
+//	ft:id=verb.facts.a_writing_verbs_example_must_pass_dry_run
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-10-24
 func TestAWritingVerbsExampleMustPassDryRun(t *testing.T) {
 	for _, example := range []verb.Example{"ExampleWet",
 		"ExampleInAComment", "ExampleSetAside", "ExampleInAFunction"} {

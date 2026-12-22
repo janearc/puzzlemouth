@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package who_test
 
 import (
@@ -80,6 +82,16 @@ func rewritten(t *testing.T, file string, change func([]byte) []byte) {
 	}
 }
 
+// TestSignerVerifies
+//
+//	tests: who.SignedBy
+//	behaviour: ssh-keygen signatures with either hash name their signer
+//	ft:id=who.signed.signer_verifies
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-09
 func TestSignerVerifies(t *testing.T) {
 	for _, options := range [][]string{nil, {"-O", "hashalg=sha256"}} {
 		file, public := signed(t, "build", options...)
@@ -91,6 +103,17 @@ func TestSignerVerifies(t *testing.T) {
 	}
 }
 
+// TestSignerWithoutSignature
+//
+//	tests: who.SignedBy
+//	behaviour: a file with no signature has no signer and no error
+//	ft:id=who.signed.signer_without_signature
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-09
 func TestSignerWithoutSignature(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "gort")
 	got, err := signerAmong(file, map[string]string{})
@@ -99,6 +122,17 @@ func TestSignerWithoutSignature(t *testing.T) {
 	}
 }
 
+// TestSignerRefuses
+//
+//	tests: who.SignedBy
+//	behaviour: a changed file, unknown or malformed key, or wrong namespace is refused
+//	anti-test of: TestSignerVerifies
+//	ft:id=who.signed.signer_refuses
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-09
 func TestSignerRefuses(t *testing.T) {
 	file, _ := signed(t, "build")
 	other, stranger := signed(t, "build")
@@ -136,6 +170,17 @@ func truncateSignature(raw []byte) []byte { return raw[:len(raw)-lengthBytes] }
 
 func plainGreeting([]byte) []byte { return []byte("hello") }
 
+// TestSignerRefusesDamage
+//
+//	tests: who.SignedBy
+//	behaviour: a damaged signature blob is refused with the kind of damage
+//	ft:id=who.signed.signer_refuses_damage
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-09
 func TestSignerRefusesDamage(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -322,6 +367,15 @@ var hashes = []string{"sha256", "sha512"}
 
 // The signature verifies and names the key's owner. Any body does, and
 // either hash.
+//
+//	tests: who.SignedBy
+//	behaviour: any body verifies under either hash, whatever the reserved field holds
+//	ft:id=who.signed.a_signature_made_here_verifies
+//	ft:role=property
+//	ft:inputs=temp-files;seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestASignatureMadeHereVerifies(t *testing.T) {
 	rapid.Check(t, checkVerifies)
 }
@@ -341,6 +395,15 @@ func checkVerifies(t *rapid.T) {
 }
 
 // Of two known keys, the signature names the one that made it.
+//
+//	tests: who.SignedBy
+//	behaviour: of two known keys the one that signed is named
+//	ft:id=who.signed.the_signature_names_its_key
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestTheSignatureNamesItsKey(t *testing.T) {
 	first, second := makerFrom("a"), makerFrom("b")
 	known := map[string]string{"first": first.line(),
@@ -357,6 +420,16 @@ func TestTheSignatureNamesItsKey(t *testing.T) {
 
 // Anti-test: any change to the signed file is refused. The refusal says
 // it changed.
+//
+//	tests: who.SignedBy
+//	behaviour: a file with a byte appended no longer matches its signature
+//	anti-test of: TestASignatureMadeHereVerifies
+//	ft:id=who.signed.any_change_to_the_body_is_refused
+//	ft:role=property
+//	ft:inputs=temp-files;seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAnyChangeToTheBodyIsRefused(t *testing.T) {
 	rapid.Check(t, checkBodyChanged)
 }
@@ -399,6 +472,16 @@ const flip = 0xff
 
 // Anti-test: changing any byte of a signature stops it verifying. It is
 // a bounce and never a name.
+//
+//	tests: who.SignedBy
+//	behaviour: flipping any one signature byte leaves no signer and an error
+//	ft:id=who.signed.no_byte_of_a_signature_may_change
+//	ft:role=property
+//	ft:inputs=temp-files;seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-24
 func TestNoByteOfASignatureMayChange(t *testing.T) {
 	rapid.Check(t, checkByteChanged)
 }
@@ -416,6 +499,16 @@ func checkByteChanged(t *rapid.T) {
 }
 
 // Anti-test: a signature cut anywhere is refused, whole or in part.
+//
+//	tests: who.SignedBy
+//	behaviour: a signature truncated at any length is refused
+//	ft:id=who.signed.no_signature_cut_short_verifies
+//	ft:role=property
+//	ft:inputs=temp-files;seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-24
 func TestNoSignatureCutShortVerifies(t *testing.T) {
 	rapid.Check(t, checkCutShort)
 }
@@ -453,6 +546,16 @@ func refusals() map[string]refusal {
 
 // Anti-test: a signature with another hash, namespace or kind is
 // refused. The refusal says which.
+//
+//	tests: who.SignedBy
+//	behaviour: a wrong hash, namespace or signature kind is refused and named
+//	ft:id=who.signed.a_signature_wrong_in_one_part_is_refused
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-24
 func TestASignatureWrongInOnePartIsRefused(t *testing.T) {
 	key := makerFrom("a")
 	body := []byte("a binary")
@@ -468,6 +571,16 @@ func TestASignatureWrongInOnePartIsRefused(t *testing.T) {
 
 // Anti-test: a signature by a key that is not known is refused, and so
 // is one by a known key whose line has no key in it.
+//
+//	tests: who.SignedBy
+//	behaviour: a signature by a key outside the signers is refused as not known
+//	anti-test of: TestTheSignatureNamesItsKey
+//	ft:id=who.signed.a_key_not_known_is_refused
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAKeyNotKnownIsRefused(t *testing.T) {
 	body := []byte("a binary")
 	stranger := makerFrom("a")
@@ -486,6 +599,16 @@ func TestAKeyNotKnownIsRefused(t *testing.T) {
 
 // Anti-test: a known key that is not an ed25519 key cannot sign, even
 // when the signature names that very key.
+//
+//	tests: who.SignedBy
+//	behaviour: a signature naming a key that is not a sound ed25519 key is refused
+//	ft:id=who.signed.a_known_key_that_is_not_ed25519_is_refused
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-24
 func TestAKnownKeyThatIsNotEd25519IsRefused(t *testing.T) {
 	body := []byte("a binary")
 	key := makerFrom("a")
@@ -508,6 +631,16 @@ func TestAKnownKeyThatIsNotEd25519IsRefused(t *testing.T) {
 }
 
 // Anti-test: text that is not an armoured ssh signature is refused.
+//
+//	tests: who.SignedBy
+//	behaviour: a signature file without armoured ssh signature data is refused
+//	ft:id=who.signed.text_that_is_not_a_signature_is_refused
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-24
 func TestTextThatIsNotASignatureIsRefused(t *testing.T) {
 	for why, text := range map[string]string{
 		"no armour":  "hello",
@@ -535,6 +668,16 @@ func TestTextThatIsNotASignatureIsRefused(t *testing.T) {
 
 // Anti-test: a signature file or a signed file that exists and cannot be
 // read is an error, not nobody. Here each is a directory.
+//
+//	tests: who.SignedBy
+//	behaviour: an unreadable signature or signed file is an error rather than no signer
+//	ft:id=who.signed.a_file_that_cannot_be_read_is_an_error
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-24
 func TestAFileThatCannotBeReadIsAnError(t *testing.T) {
 	key := makerFrom("a")
 	body := []byte("a binary")
@@ -566,6 +709,15 @@ const dirBits = 0o100
 
 // Of always names the command, and says it is unsigned exactly when no
 // one signed it.
+//
+//	tests: who.Of
+//	behaviour: unsigned is said exactly when there is no signer and the builder is named
+//	ft:id=who.signed.of_names_the_command_and_who_signed_it
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestOfNamesTheCommandAndWhoSignedIt(t *testing.T) {
 	rapid.Check(t, checkOf)
 }
@@ -590,6 +742,16 @@ func checkOf(t *rapid.T) {
 
 // Anti-test: with no builder Of says the build was plain go. It names no
 // sessions.
+//
+//	tests: who.Of
+//	behaviour: with no builder the build is called plain go and no sessions are listed
+//	anti-test of: TestOfNamesTheCommandAndWhoSignedIt
+//	ft:id=who.signed.of_with_no_builder_says_no_sessions
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestOfWithNoBuilderSaysNoSessions(t *testing.T) {
 	rapid.Check(t, checkNoBuilder)
 }
@@ -606,6 +768,15 @@ func checkNoBuilder(t *rapid.T) {
 
 // Signer says the read error itself when the signature or the signed file
 // cannot be read. It does not go on to complain about what it read.
+//
+//	tests: who.SignedBy
+//	behaviour: a signature or signed file that is a directory returns the read error itself
+//	ft:id=who.signed.an_unreadable_file_is_refused_with_the_read_error
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAnUnreadableFileIsRefusedWithTheReadError(t *testing.T) {
 	key := makerFrom("a")
 	dir := room(t)
@@ -632,6 +803,16 @@ func TestAnUnreadableFileIsRefusedWithTheReadError(t *testing.T) {
 }
 
 // Anti-test: a readable signed file is not a read error.
+//
+//	tests: who.SignedBy
+//	behaviour: a readable signed file and signature name the signer
+//	anti-test of: TestAnUnreadableFileIsRefusedWithTheReadError
+//	ft:id=who.signed.a_readable_file_is_not_a_read_error
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAReadableFileIsNotAReadError(t *testing.T) {
 	key := makerFrom("a")
 	body := []byte("a binary")
@@ -655,6 +836,15 @@ func checkArmour(t *testing.T, armour []byte) (string, error) {
 
 // Armour with the top line missing is refused. So is armour with the
 // bottom line missing.
+//
+//	tests: who.SignedBy
+//	behaviour: armour missing its top line, bottom line or both is refused
+//	ft:id=who.signed.half_an_armour_is_refused
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestHalfAnArmourIsRefused(t *testing.T) {
 	key := makerFrom("a")
 	raw := key.raw(good, []byte("a binary"))
@@ -673,6 +863,16 @@ func TestHalfAnArmourIsRefused(t *testing.T) {
 }
 
 // Anti-test: the same signature with both armour lines is read.
+//
+//	tests: who.SignedBy
+//	behaviour: a fully armoured signature names its signer
+//	anti-test of: TestHalfAnArmourIsRefused
+//	ft:id=who.signed.whole_armour_is_read
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestWholeArmourIsRead(t *testing.T) {
 	key := makerFrom("a")
 	raw := key.raw(good, []byte("a binary"))
@@ -687,6 +887,15 @@ func TestWholeArmourIsRead(t *testing.T) {
 
 // Signing that ends right after its version is cut short. The version is
 // known.
+//
+//	tests: who.SignedBy
+//	behaviour: a signature holding only magic and version is refused as cut short
+//	ft:id=who.signed.a_signature_ending_at_its_version_is_cut_short
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestASignatureEndingAtItsVersionIsCutShort(t *testing.T) {
 	atVersion := binary.BigEndian.AppendUint32([]byte(magic), version)
 	_, err := checkArmour(t, armoured(atVersion))
@@ -697,6 +906,16 @@ func TestASignatureEndingAtItsVersionIsCutShort(t *testing.T) {
 
 // Anti-test: a signature that ends inside its version has an unknown
 // version. So does one whose version is not 1.
+//
+//	tests: who.SignedBy
+//	behaviour: a partial or unknown version number is refused as an unknown version
+//	anti-test of: TestASignatureEndingAtItsVersionIsCutShort
+//	ft:id=who.signed.a_signature_with_no_usable_version_is_refused
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestASignatureWithNoUsableVersionIsRefused(t *testing.T) {
 	inside := make([]byte, versionBytes-one)
 	short := append([]byte(magic), inside...)
@@ -718,6 +937,15 @@ const versionBytes = 4
 
 // Signer refuses a known key of another kind as not ed25519. That holds
 // when the key has the right length and is the key that signed.
+//
+//	tests: who.SignedBy
+//	behaviour: an ssh-rsa labelled key is refused even with ed25519 bytes that signed
+//	ft:id=who.signed.a_known_key_of_another_kind_is_refused_as_not_ed25519
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAKnownKeyOfAnotherKindIsRefusedAsNotEd25519(t *testing.T) {
 	body := []byte("a binary")
 	key := makerFrom("a")
@@ -735,6 +963,16 @@ func TestAKnownKeyOfAnotherKindIsRefusedAsNotEd25519(t *testing.T) {
 }
 
 // Anti-test: the same key under its own kind is accepted.
+//
+//	tests: who.SignedBy
+//	behaviour: the key labelled ssh-ed25519 names its signer
+//	anti-test of: TestAKnownKeyOfAnotherKindIsRefusedAsNotEd25519
+//	ft:id=who.signed.the_same_key_under_its_own_kind_is_accepted
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestTheSameKeyUnderItsOwnKindIsAccepted(t *testing.T) {
 	body := []byte("a binary")
 	key := makerFrom("a")
@@ -763,6 +1001,15 @@ func vouching(t *testing.T) who.Signers {
 
 // A configured signer is vouched for exactly as a known key was: SignedBy
 // names it.
+//
+//	tests: who.SignedBy, Signer.Vouch
+//	behaviour: a signer vouched from config is named for its signature
+//	ft:id=who.signed.a_configured_signer_is_named_by_signed_by
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestAConfiguredSignerIsNamedBySignedBy(t *testing.T) {
 	body := []byte("a binary")
 	file := placed(t, body, makerFrom("a").raw(good, body))
@@ -774,6 +1021,16 @@ func TestAConfiguredSignerIsNamedBySignedBy(t *testing.T) {
 
 // Anti-test: with no signer set, a signature is not vouched for. Signer
 // names nobody, and says which key it does not know.
+//
+//	tests: who.SignedBy, Signers.Any
+//	behaviour: with no signers a signature is refused as unknown and Any is false
+//	anti-test of: TestAConfiguredSignerIsNamedBySignedBy
+//	ft:id=who.signed.with_no_signer_nothing_is_vouched_for
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-27
 func TestWithNoSignerNothingIsVouchedFor(t *testing.T) {
 	body := []byte("a binary")
 	file := placed(t, body, makerFrom("a").raw(good, body))
@@ -789,6 +1046,16 @@ func TestWithNoSignerNothingIsVouchedFor(t *testing.T) {
 }
 
 // Anti-test: no signature is nobody and no error, whoever is vouched for.
+//
+//	tests: who.SignedBy
+//	behaviour: an unsigned file has no signer whether or not anyone is vouched for
+//	ft:id=who.signed.no_signature_is_nobody_who_is_vouched_for
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-27
 func TestNoSignatureIsNobodyWhoIsVouchedFor(t *testing.T) {
 	bare := room(t) + "/gort"
 	for _, vouched := range []who.Signers{{}, vouching(t)} {
@@ -800,6 +1067,16 @@ func TestNoSignatureIsNobodyWhoIsVouchedFor(t *testing.T) {
 
 // Anti-test: a path that is empty names no file, so no signature is read
 // from the working directory and no one signed it.
+//
+//	tests: who.SignedBy
+//	behaviour: an empty path gives no signer and no error
+//	ft:id=who.signed.an_empty_path_has_no_signature
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-30
 func TestAnEmptyPathHasNoSignature(t *testing.T) {
 	if got, err := who.SignedBy("", vouching(t)); got != "" || err != nil {
 		t.Errorf("got %q, %v", got, err)
@@ -807,6 +1084,15 @@ func TestAnEmptyPathHasNoSignature(t *testing.T) {
 }
 
 // A successfully configured key makes Any report true.
+//
+//	tests: Signers.Any, Signer.Vouch
+//	behaviour: a set with a vouched signer says it has one
+//	ft:id=who.signed.signers_with_one_say_any
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-27
 func TestSignersWithOneSayAny(t *testing.T) {
 	if !vouching(t).Any() {
 		t.Error("a signer was added and Any is false")
@@ -814,6 +1100,16 @@ func TestSignersWithOneSayAny(t *testing.T) {
 }
 
 // An invalid signer line produces a config diagnostic and leaves the trust set empty.
+//
+//	tests: config.Schema.Read, who.Signer, Signers.Any
+//	behaviour: a bad signer key line is refused at its line and nothing is trusted
+//	ft:id=who.signed.config_refuses_invalid_signer_keys
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestConfigRefusesInvalidSignerKeys(t *testing.T) {
 	for why, line := range map[string]string{
 		"empty":        "",
@@ -842,6 +1138,15 @@ func shortKey() string {
 
 // A signer line is read from its name and its tail, and keeps the line it
 // was on.
+//
+//	tests: config.Schema.Read, Signer.Vouch, Signer.LineNumber, who.SignedBy
+//	behaviour: a signer line keeps its line number and vouches for that key
+//	ft:id=who.signed.a_signer_is_read_from_its_line
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestASignerIsReadFromItsLine(t *testing.T) {
 	key := makerFrom("a").line()
 	got, err := readSigners(t, "# the signers\n\nsigner ada :: "+key+"\n")
@@ -890,6 +1195,16 @@ func readSigners(t *testing.T, text string) (*signerFile, error) {
 
 // Anti-test: a signer whose key is not an ed25519 key is refused, naming
 // the line and why, and keeps nothing.
+//
+//	tests: config.Schema.Read, who.Signer
+//	behaviour: a bad key fails the whole read with the line and gives no config
+//	anti-test of: TestASignerIsReadFromItsLine
+//	ft:id=who.signed.a_signer_with_a_bad_key_is_refused_and_keeps_nothing
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-30
 func TestASignerWithABadKeyIsRefusedAndKeepsNothing(t *testing.T) {
 	for why, key := range map[string]string{
 		"no key":      "ssh-ed25519",
@@ -906,6 +1221,16 @@ func TestASignerWithABadKeyIsRefusedAndKeepsNothing(t *testing.T) {
 }
 
 // Anti-test: a name can be vouched for once.
+//
+//	tests: Signer.Vouch
+//	behaviour: a second key under a vouched name is refused
+//	ft:id=who.signed.vouch_refuses_a_name_twice
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestVouchRefusesANameTwice(t *testing.T) {
 	vouched := vouching(t)
 	err := addConfigured(&vouched, "ada", makerFrom("b").line())
@@ -929,6 +1254,18 @@ func addConfigured(trusted *who.Signers, name, key string) error {
 	const firstSigner = 0 // Defined by the single configured line.
 	return settings.Signers[firstSigner].Vouch(trusted)
 }
+
+// TestUnconfiguredSignerCannotGrantTrust
+//
+//	tests: Signer.Vouch, Signers.Any
+//	behaviour: a zero Signer is refused and adds no trust
+//	ft:id=who.signed.unconfigured_signer_cannot_grant_trust
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestUnconfiguredSignerCannotGrantTrust(t *testing.T) {
 	var signer who.Signer
 	var trusted who.Signers
@@ -948,6 +1285,17 @@ func signerAmong(path string, known map[string]string) (string, error) {
 	return who.SignedBy(path, signers)
 }
 
+// TestEmptyBinaryPathCannotVerifyWorkingDirectorySignature
+//
+//	tests: who.SignedBy, Signer.Vouch
+//	behaviour: an empty path ignores a .sig in the working directory and a missing file errors
+//	ft:id=who.signed.empty_binary_path_cannot_verify_working_directory_signature
+//	ft:role=regression
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestEmptyBinaryPathCannotVerifyWorkingDirectorySignature(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
@@ -972,6 +1320,17 @@ func TestEmptyBinaryPathCannotVerifyWorkingDirectorySignature(t *testing.T) {
 	}
 }
 
+// TestSignerKeyCannotIdentifyTwoNames
+//
+//	tests: Signer.Vouch
+//	behaviour: one key cannot be vouched for under two names
+//	ft:id=who.signed.signer_key_cannot_identify_two_names
+//	ft:role=correctness
+//	ft:inputs=temp-files;child-process
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestSignerKeyCannotIdentifyTwoNames(t *testing.T) {
 	_, key := signed(t, "test")
 	var signers who.Signers
@@ -983,6 +1342,17 @@ func TestSignerKeyCannotIdentifyTwoNames(t *testing.T) {
 	}
 }
 
+// TestSignatureRejectsExtraOrMissingWireFields
+//
+//	tests: who.SignedBy
+//	behaviour: a surplus wire field is left over and a missing one is cut short
+//	ft:id=who.signed.signature_rejects_extra_or_missing_wire_fields
+//	ft:role=property
+//	ft:inputs=temp-files;seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestSignatureRejectsExtraOrMissingWireFields(t *testing.T) {
 	rapid.Check(t, checkWireArity)
 }

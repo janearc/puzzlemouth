@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package verb_test
 
 import (
@@ -47,6 +49,15 @@ func declaredWith(name string, short verb.Short, help string) (*verb.Verb, error
 }
 
 // Sound parts come back as they were declared. So do the facts.
+//
+//	tests: verb.New, Verb.Name, Verb.Long, Verb.Short, Verb.Help, Verb.Facts
+//	behaviour: any sound name, short and help come back unchanged with the facts
+//	ft:id=verb.properties.a_verb_is_read_back_as_declared
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAVerbIsReadBackAsDeclared(t *testing.T) {
 	rapid.Check(t, checkReadBack)
 }
@@ -70,6 +81,16 @@ func checkReadBack(t *rapid.T) {
 
 // Anti-test: a name is refused exactly when it is not lowercase words
 // joined by hyphens, whatever the characters.
+//
+//	tests: verb.New
+//	behaviour: a name is accepted exactly when it is lowercase words joined by hyphens
+//	anti-test of: TestAVerbIsReadBackAsDeclared
+//	ft:id=verb.properties.a_name_is_kept_only_if_it_is_lowercase_words
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestANameIsKeptOnlyIfItIsLowercaseWords(t *testing.T) {
 	rapid.Check(t, checkNameRule)
 }
@@ -88,6 +109,16 @@ func checkNameRule(t *rapid.T) {
 
 // Anti-test: help is refused exactly when it is blank, has a line break
 // or is over seventy characters. Characters are counted, not bytes.
+//
+//	tests: verb.New
+//	behaviour: help is accepted exactly when it is one non-blank line of seventy characters or fewer
+//	ft:id=verb.properties.help_is_kept_only_if_it_is_one_short_line
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-10-24
 func TestHelpIsKeptOnlyIfItIsOneShortLine(t *testing.T) {
 	rapid.Check(t, checkHelpRule)
 }

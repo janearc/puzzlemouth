@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package control_test
 
 import (
@@ -25,6 +27,16 @@ import (
 	"github.com/janearc/puzzlemouth/internal/policy"
 )
 
+// TestRecentLogsKeepTheLast128IndependentRecords
+//
+//	tests: Records.Write, Records.Snapshot
+//	behaviour: the log keeps the newest records as copies and snapshots do not change
+//	ft:id=control.control.recent_logs_keep_the_last128_independent_records
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestRecentLogsKeepTheLast128IndependentRecords(t *testing.T) {
 	var logbook control.Records
 	capacity := policy.Int("daemon-log-capacity")
@@ -48,6 +60,17 @@ func TestRecentLogsKeepTheLast128IndependentRecords(t *testing.T) {
 	}
 }
 
+// TestControlRequiresReadableCredentialsAndValidRequest
+//
+//	tests: Endpoint.Request
+//	behaviour: a missing token or an invalid method is an error with no output
+//	ft:id=control.control.control_requires_readable_credentials_and_valid_request
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestControlRequiresReadableCredentialsAndValidRequest(t *testing.T) {
 	dir := t.TempDir()
 	service := control.Endpoint(controlProbePort)
@@ -64,6 +87,16 @@ func TestControlRequiresReadableCredentialsAndValidRequest(t *testing.T) {
 	}
 }
 
+// TestControlTransportBounds
+//
+//	tests: control.Server
+//	behaviour: each server gets the policy timeouts and is independent of the others
+//	ft:id=control.control.control_transport_bounds
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-05
 func TestControlTransportBounds(t *testing.T) {
 	server := control.Server(http.NotFoundHandler())
 	if server.ReadHeaderTimeout != seconds("daemon-header-seconds") || server.WriteTimeout != seconds("daemon-write-seconds") || server.IdleTimeout != seconds("daemon-idle-seconds") {
@@ -76,6 +109,17 @@ func TestControlTransportBounds(t *testing.T) {
 	}
 }
 
+// TestClientPropagatesCancelledNetworkOperation
+//
+//	tests: Endpoint.Request
+//	behaviour: a cancelled context is returned as the error with no output
+//	ft:id=control.control.client_propagates_cancelled_network_operation
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestClientPropagatesCancelledNetworkOperation(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, control.TokenFile), []byte("a"), 0600); err != nil {
@@ -90,6 +134,17 @@ func TestClientPropagatesCancelledNetworkOperation(t *testing.T) {
 	}
 }
 
+// TestLaunchReapsTheChildAndReportsWhyItWasNotReady
+//
+//	tests: Endpoint.Launch
+//	behaviour: a child that is missing, exits or stalls is reaped and the cause returned
+//	ft:id=control.control.launch_reaps_the_child_and_reports_why_it_was_not_ready
+//	ft:role=correctness
+//	ft:inputs=temp-files;env;child-process
+//	ft:constraints=wall-clock
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestLaunchReapsTheChildAndReportsWhyItWasNotReady(t *testing.T) {
 	const env = "PZM_LAUNCH_TEST_CHILD"
 	if mode := os.Getenv(env); mode != "" {
@@ -140,6 +195,17 @@ func TestLaunchReapsTheChildAndReportsWhyItWasNotReady(t *testing.T) {
 	}
 }
 
+// TestStartRejectsAHealthyDifferentProcess
+//
+//	tests: Endpoint.Launch
+//	behaviour: health from a process other than the new child never counts as ready
+//	anti-test of: TestReadinessIdentifiesTheNewChild
+//	ft:id=control.control.start_rejects_a_healthy_different_process
+//	ft:role=correctness
+//	ft:inputs=temp-files;env;child-process
+//	ft:constraints=wall-clock
+//	ft:objective=none
+//	added: 2026-12-05
 func TestStartRejectsAHealthyDifferentProcess(t *testing.T) {
 	var hits foreignHealth
 	server := httptest.NewServer(&hits)
@@ -160,6 +226,17 @@ func TestStartRejectsAHealthyDifferentProcess(t *testing.T) {
 	}
 }
 
+// TestStartPreservesExecutableLookupFailure
+//
+//	tests: Endpoint.Launch, Executable.ServeCommand
+//	behaviour: a failed executable lookup reaches the caller unchanged with no output
+//	ft:id=control.control.start_preserves_executable_lookup_failure
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestStartPreservesExecutableLookupFailure(t *testing.T) {
 	// Linux can fail to resolve /proc/self/exe in a restricted mount namespace.
 	failure := lookupFailure{&os.PathError{Op: "readlink", Path: "/proc/self/exe", Err: os.ErrNotExist}}
@@ -210,6 +287,16 @@ func TestMain(suite *testing.M) {
 const decimal = 10       // Defined base of a decimal TCP port.
 const argumentsBegin = 1 // Defined offset after the executable in os.Args.
 
+// TestReadinessIdentifiesTheNewChild
+//
+//	tests: Endpoint.Launch, Executable.ServeCommand, Endpoint.Request
+//	behaviour: launch reports the process id that the new service's health gives
+//	ft:id=control.control.readiness_identifies_the_new_child
+//	ft:role=correctness
+//	ft:inputs=temp-files;env;child-process
+//	ft:constraints=wall-clock
+//	ft:objective=none
+//	added: 2026-12-06
 func TestReadinessIdentifiesTheNewChild(t *testing.T) {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -269,6 +356,15 @@ func millis(name string) time.Duration { return time.Duration(policy.Int(name)) 
 
 // net/http sets the client's deadline on the outgoing request before calling
 // RoundTrip. Observe that boundary without a multi-second sleeping server.
+//
+//	tests: Endpoint.Request
+//	behaviour: a request gets the client timeout unless the caller's deadline is sooner
+//	ft:id=control.control.control_request_has_its_own_timeout
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=wall-clock
+//	ft:objective=none
+//	added: 2026-12-06
 func TestControlRequestHasItsOwnTimeout(t *testing.T) {
 	probe := deadlineProbe{previous: http.DefaultTransport}
 	http.DefaultTransport = &probe

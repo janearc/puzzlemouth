@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package age_test
 
 import (
@@ -7,6 +9,17 @@ import (
 	"github.com/janearc/puzzlemouth/internal/age"
 )
 
+// TestOf
+//
+//	tests: age.Of
+//	behaviour: each kind of missing, odd or good commit stamp gets its own sentence
+//	ft:id=age.age.of
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=covered-in-table
+//	added: 2026-10-09
 func TestOf(t *testing.T) {
 	now, _ := time.Parse(time.RFC3339, "2026-10-09T23:00:00Z")
 	cases := []struct {

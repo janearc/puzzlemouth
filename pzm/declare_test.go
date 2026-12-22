@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package pzm_test
 
 import (
@@ -19,6 +21,15 @@ func twice(first, second pzm.Flag) *pzm.Tool {
 
 // Flags called twice with one name is refused by Check and by a run, in
 // the tool's words. It never reaches the parser, which would panic.
+//
+//	tests: Tool.Flags, Tool.Check, Tool.Run
+//	behaviour: a flag name repeated across two Flags calls is refused by Check and by a run
+//	ft:id=pzm.declare.flags_declared_twice_by_name_are_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestFlagsDeclaredTwiceByNameAreRefused(t *testing.T) {
 	tool := twice(pzm.Switch("quiet", 'q', "say less"),
 		pzm.Value("quiet", 'z', "say nothing"))
@@ -35,6 +46,16 @@ func TestFlagsDeclaredTwiceByNameAreRefused(t *testing.T) {
 }
 
 // The same for a short flag two calls share.
+//
+//	tests: Tool.Flags, Tool.Check, Tool.Run
+//	behaviour: a short flag repeated across two Flags calls is refused by Check and by a run
+//	ft:id=pzm.declare.flags_declared_twice_by_short_are_refused
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-10-24
 func TestFlagsDeclaredTwiceByShortAreRefused(t *testing.T) {
 	tool := twice(pzm.Switch("quiet", 'q', "say less"),
 		pzm.Value("queue", 'q', "which queue"))
@@ -48,6 +69,16 @@ func TestFlagsDeclaredTwiceByShortAreRefused(t *testing.T) {
 }
 
 // Anti-test: two calls that declare different flags are not refused.
+//
+//	tests: Tool.Flags, Tool.Check, Tool.Run
+//	behaviour: distinct flags declared in two calls pass Check and are accepted together
+//	anti-test of: TestFlagsDeclaredTwiceByNameAreRefused
+//	ft:id=pzm.declare.flags_declared_in_two_calls_are_kept
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestFlagsDeclaredInTwoCallsAreKept(t *testing.T) {
 	tool := twice(pzm.Switch("quiet", 'q', "say less"),
 		pzm.Value("queue", 'Q', "which queue"))
@@ -65,6 +96,15 @@ func doNothing(pzm.Call) error { return nil }
 
 // The caller owns the flag slice given to Verb. Clearing it after the
 // verb is declared changes nothing the tool checked or runs.
+//
+//	tests: Tool.Verb, Tool.Check, Tool.Run
+//	behaviour: clearing the caller's slice after Verb leaves the verb's flags in place
+//	ft:id=pzm.declare.a_verbs_flags_are_copied
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestAVerbsFlagsAreCopied(t *testing.T) {
 	tool, _ := built()
 	flags := []pzm.Flag{pzm.Switch("loud", 'l', "say it louder")}
@@ -82,6 +122,15 @@ func TestAVerbsFlagsAreCopied(t *testing.T) {
 
 // The caller owns the flag slice given to Flags. Clearing it after the
 // flags are declared changes nothing the tool runs.
+//
+//	tests: Tool.Flags, Tool.Run
+//	behaviour: clearing the caller's slice after Flags leaves the tool's flags in place
+//	ft:id=pzm.declare.the_tools_flags_are_copied
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestTheToolsFlagsAreCopied(t *testing.T) {
 	tool, _ := built()
 	flags := []pzm.Flag{pzm.Switch("quiet", 'q', "say less")}
@@ -163,6 +212,15 @@ func declareOver(tool *pzm.Tool, drawn []drawnFlag) {
 // Flags declared over several calls are refused when two share a name or
 // a short flag, and only then. Help never panics. Refused, it exits 2.
 // Sound, it exits 0.
+//
+//	tests: Tool.Flags, Tool.Check, Tool.Run
+//	behaviour: flags over several calls are refused exactly when two share a name or a short flag
+//	ft:id=pzm.declare.flags_over_many_calls_are_refused_when_they_clash
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-10-24
 func TestFlagsOverManyCallsAreRefusedWhenTheyClash(t *testing.T) {
 	rapid.Check(t, checkManyCalls)
 }
@@ -183,6 +241,16 @@ func checkManyCalls(t *rapid.T) {
 
 // The diagnostic names the earliest conflicting declaration. A reused long
 // and short selector may belong to two different previously declared verbs.
+//
+//	tests: Tool.Declare, Command.WithShort, Tool.Check
+//	behaviour: a reused verb name or short flag is reported against the earliest verb that owns it
+//	ft:id=pzm.declare.conflicting_selectors_name_the_earliest_owner
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestConflictingSelectorsNameTheEarliestOwner(t *testing.T) {
 	for _, tc := range []struct {
 		name  verb.Name
@@ -206,6 +274,16 @@ func TestConflictingSelectorsNameTheEarliestOwner(t *testing.T) {
 
 // Multiple orphan flags each report how to construct one. Their empty
 // selectors must not create an additional, misleading name collision.
+//
+//	tests: Tool.Flags, Tool.Check
+//	behaviour: zero-value flags are each reported as unmade, with no name collision between them
+//	ft:id=pzm.declare.invalid_flags_do_not_collide_on_the_empty_selector
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestInvalidFlagsDoNotCollideOnTheEmptySelector(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	tool.Flags(pzm.Flag{}, pzm.Flag{})
@@ -217,6 +295,16 @@ func TestInvalidFlagsDoNotCollideOnTheEmptySelector(t *testing.T) {
 
 // A rejected declaration batch contributes no new options, while earlier
 // successful declarations still own both their long and short spellings.
+//
+//	tests: Tool.Flags, Tool.Check
+//	behaviour: a rejected flag batch claims no selectors, and earlier flags keep theirs
+//	ft:id=pzm.declare.rejected_flag_batches_preserve_only_prior_selectors
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestRejectedFlagBatchesPreserveOnlyPriorSelectors(t *testing.T) {
 	tool := pzm.NewTool("sample", "sample", pzm.BuildInfo{})
 	quiet := pzm.Switch("quiet", 'q', "say less")

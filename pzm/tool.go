@@ -424,6 +424,13 @@ func (tool *Tool) RunWith(args []string, in io.Reader, out,
 			args = []string{string(bare)}
 		}
 	}
+	if asked, err := tool.completion(args, out); asked {
+		if err != nil {
+			fmt.Fprintf(errs, "%s: %v\n", tool.name, err)
+			return statusUnread
+		}
+		return statusRan
+	}
 	if page, ok := tool.simpleHelp(args); ok {
 		if _, err := io.WriteString(out, page); err != nil {
 			fmt.Fprintf(errs, "%s: %v\n", tool.name, err)

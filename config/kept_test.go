@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package config_test
 
 import (
@@ -34,6 +36,16 @@ type colours struct {
 // Regression, 2026-11-07: a LineSetter's refusal is kept. Read named it
 // at its line and wrote out its text, so a caller could not find its own
 // error with errors.Is. The line and the key are said as before.
+//
+//	tests: Schema.Read, LineSetter.SetLine
+//	behaviour: errors.Is finds a LineSetter's own error, said with its line and key
+//	ft:id=config.kept.a_line_setters_refusal_is_kept
+//	ft:role=regression
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-11-07
 func TestALineSettersRefusalIsKept(test *testing.T) {
 	schema := buildSchema[colours](test)
 	var into colours
@@ -53,6 +65,16 @@ func TestALineSettersRefusalIsKept(test *testing.T) {
 
 // a declaration refused by an error keeps it too: a words range that is
 // not one is said at its field, and is the error parseRange gave.
+//
+//	tests: config.NewSchema
+//	behaviour: a bad word range is refused at its field and wraps the range parser's error
+//	ft:id=config.kept.a_declaration_refusal_is_kept
+//	ft:role=regression
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-11-07
 func TestADeclarationRefusalIsKept(test *testing.T) {
 	type badRange struct {
 		Paint []string `config:"paint,two" help:"the colour of the walls"`

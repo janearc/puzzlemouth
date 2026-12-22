@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package defaults_test
 
 import (
@@ -10,6 +12,15 @@ import (
 
 // A slice as the sole view of an inline array must stay tied to the array
 // after both the staged update and the commit, at every valid offset.
+//
+//	tests: defaults.Stage
+//	behaviour: a view of an inline array stays tied to it at any offset through stage and commit
+//	ft:id=defaults.properties.stage_inline_array_offsets
+//	ft:role=property
+//	ft:inputs=seeded-rng:rapid
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestStageInlineArrayOffsets(t *testing.T) { rapid.Check(t, stageOffset) }
 func stageOffset(trial *rapid.T) {
 	var owner struct {
@@ -45,6 +56,15 @@ func stageOffset(trial *rapid.T) {
 
 // A pointer to an inline field remains a reference even in a struct that has
 // no slice or array elsewhere to trigger view planning.
+//
+//	tests: defaults.Stage
+//	behaviour: a pointer to an inline field follows the field through stage and commit
+//	ft:id=defaults.properties.stage_pointer_to_inline_field_without_views
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestStagePointerToInlineFieldWithoutViews(t *testing.T) {
 	var whole struct {
 		Field    string
@@ -67,6 +87,15 @@ func TestStagePointerToInlineFieldWithoutViews(t *testing.T) {
 
 // Pointers can select fields in a heap object and in the spare capacity of a
 // struct slice. Both should share the corresponding allocation in the result.
+//
+//	tests: defaults.Stage
+//	behaviour: pointers into heap structs and spare capacity share storage after stage and commit
+//	ft:id=defaults.properties.stage_interior_pointers_in_heap_and_spare_capacity
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestStageInteriorPointersInHeapAndSpareCapacity(t *testing.T) {
 	type cell struct{ Mark string }
 	heap := new(cell)
@@ -93,6 +122,16 @@ func TestStageInteriorPointersInHeapAndSpareCapacity(t *testing.T) {
 	}
 }
 
+// TestStageArraysOfZeroStorage
+//
+//	tests: defaults.Stage
+//	behaviour: pointers to zero sized arrays stay non-nil and nil ones stay nil
+//	ft:id=defaults.properties.stage_arrays_of_zero_storage
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestStageArraysOfZeroStorage(t *testing.T) {
 	var root struct {
 		Empty    *[zeroLength]string
@@ -122,6 +161,15 @@ const zeroLength = 0
 
 // Disjoint views can be adjacent in memory while pointing at independent
 // source regions. A pointer to the first element of either must follow it.
+//
+//	tests: defaults.Copy
+//	behaviour: pointers to the first element of adjacent views each follow their own view
+//	ft:id=defaults.properties.copy_selects_first_element_of_adjacent_views
+//	ft:role=regression
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestCopySelectsFirstElementOfAdjacentViews(t *testing.T) {
 	backing := []string{"left", "right"}
 	src := struct {
@@ -141,6 +189,15 @@ func TestCopySelectsFirstElementOfAdjacentViews(t *testing.T) {
 
 // A pointer to the prefix array can start inside a longer source slice even
 // when the slice extends past the original array's declared end.
+//
+//	tests: defaults.Stage
+//	behaviour: an array pointer and a slice reaching past its end share one staged backing
+//	ft:id=defaults.properties.array_prefix_inside_longer_slice
+//	ft:role=regression
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestArrayPrefixInsideLongerSlice(t *testing.T) {
 	src := []string{"first", "array head", "array tail", "last"}
 	owner := struct {
@@ -156,6 +213,16 @@ func TestArrayPrefixInsideLongerSlice(t *testing.T) {
 	}
 }
 
+// TestStageRebasesEachReferenceInSequence
+//
+//	tests: defaults.Stage
+//	behaviour: every reference in a list points back into the original after commit
+//	ft:id=defaults.properties.stage_rebases_each_reference_in_sequence
+//	ft:role=regression
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestStageRebasesEachReferenceInSequence(t *testing.T) {
 	type data struct {
 		Label    string
@@ -179,6 +246,16 @@ func TestStageRebasesEachReferenceInSequence(t *testing.T) {
 	}
 }
 
+// TestCopyPreservesViewIntoArraySliceElement
+//
+//	tests: defaults.Copy
+//	behaviour: a view into an array held in a slice points at the copied element
+//	ft:id=defaults.properties.copy_preserves_view_into_array_slice_element
+//	ft:role=correctness
+//	ft:inputs=inline
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	added: 2026-12-06
 func TestCopyPreservesViewIntoArraySliceElement(t *testing.T) {
 	backing := [][pairSize]string{{"left", "right"}}
 	source := struct {

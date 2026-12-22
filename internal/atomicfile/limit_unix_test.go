@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 //go:build darwin || linux
 
 package atomicfile_test
@@ -15,6 +17,17 @@ import (
 	"github.com/janearc/puzzlemouth/internal/atomicfile"
 )
 
+// TestPartialWritePreservesPreviousFile
+//
+//	tests: atomicfile.Write
+//	behaviour: a write cut off by the file size limit keeps the old file and leaves no temporary
+//	ft:id=atomicfile.limit_unix.partial_write_preserves_previous_file
+//	ft:role=correctness
+//	ft:inputs=temp-files;env;child-process
+//	ft:constraints=deterministic;build-tags:darwin,linux
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-05
 func TestPartialWritePreservesPreviousFile(t *testing.T) {
 	const key = "PZM_TEST_ATOMIC_FILE_LIMIT"
 	if path := os.Getenv(key); path != "" {

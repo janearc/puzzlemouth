@@ -1,3 +1,5 @@
+// test-schema: github.com/slayer-engine/scrith/doc/test-schema.md#v1
+
 package control_test
 
 import (
@@ -13,6 +15,17 @@ import (
 	"testing"
 )
 
+// TestControlRefusesRedirect
+//
+//	tests: Endpoint.Request
+//	behaviour: a redirect is returned as an error and never followed
+//	ft:id=control.redirect.control_refuses_redirect
+//	ft:role=correctness
+//	ft:inputs=temp-files
+//	ft:constraints=deterministic
+//	ft:objective=none
+//	ft:no-antitest=already-negative-case
+//	added: 2026-12-06
 func TestControlRefusesRedirect(t *testing.T) {
 	sink := httptest.NewServer(redirectTrap{t})
 	defer sink.Close()
